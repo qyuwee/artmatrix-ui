@@ -7,6 +7,7 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
     <style>
+        * { box-sizing: border-box; }
         body {
             font-family: Arial, sans-serif;
             background: #181818;
@@ -16,21 +17,47 @@
             align-items: center;
             justify-content: center;
             margin: 0;
-            padding: 15px;
+            padding: 14px;
         }
-        h2 { margin-bottom: 6px; }
+        h2 { margin: 0 0 6px 0; }
         #status {
             font-size: 13px;
-            margin-bottom: 10px;
+            margin-bottom: 6px;
             min-height: 18px;
             color: #aaa;
+            text-align: center;
         }
         #status.ok { color: #4cd964; }
         #status.err { color: #ff6b6b; }
+        .boards-status {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 10px;
+            font-size: 12px;
+            color: #bbb;
+        }
+        .board-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #242424;
+            padding: 4px 10px;
+            border-radius: 12px;
+            border: 1px solid #333;
+        }
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #666;
+            display: inline-block;
+        }
+        .dot.online { background: #4cd964; box-shadow: 0 0 6px #4cd964; }
+        .dot.offline { background: #ff6b6b; }
         #grid {
             display: grid;
-            grid-template-columns: repeat(8, 35px);
-            grid-template-rows: repeat(8, 35px);
+            grid-template-columns: repeat(8, 36px);
+            grid-template-rows: repeat(8, 36px);
             gap: 2px;
             background: #333;
             padding: 4px;
@@ -40,43 +67,104 @@
             -webkit-user-select: none;
         }
         .cell {
-            width: 35px;
-            height: 35px;
+            width: 36px;
+            height: 36px;
             background: #000;
             border-radius: 4px;
             cursor: pointer;
-            box-sizing: border-box;
             border: 1px solid #222;
         }
         .controls {
-            margin-top: 15px;
+            margin-top: 14px;
             display: flex;
-            gap: 10px;
+            gap: 8px;
             align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
         }
         input[type="color"] {
             border: none;
-            width: 40px;
-            height: 40px;
+            width: 38px;
+            height: 38px;
             border-radius: 50%;
             cursor: pointer;
             background: none;
+            padding: 0;
         }
+        .bri-row {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #ccc;
+        }
+        .bri-row input[type="range"] { width: 150px; }
         button {
             background: #2ea6ff;
             border: none;
             color: white;
-            padding: 10px 15px;
+            padding: 10px 14px;
             border-radius: 8px;
             font-weight: bold;
             cursor: pointer;
+            font-size: 14px;
         }
         button:disabled { background: #555; cursor: not-allowed; }
         button.danger { background: #ff4b4b; }
+        button.secondary { background: #3a3a3a; }
+        button.secondary.active { background: #ff9f1c; color: #111; }
         .target-selector {
-            margin-top: 15px;
+            margin-top: 14px;
             display: flex;
             gap: 10px;
+        }
+        details.settings {
+            margin-top: 18px;
+            width: 100%;
+            max-width: 320px;
+            background: #222;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+        details.settings summary {
+            cursor: pointer;
+            color: #bbb;
+            font-weight: bold;
+            outline: none;
+        }
+        .settings-form {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .settings-form label {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            color: #ccc;
+            font-size: 12px;
+        }
+        .settings-form input, .settings-form select {
+            background: #141414;
+            border: 1px solid #444;
+            color: #fff;
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 13px;
+        }
+        .settings-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 4px;
+        }
+        .settings-actions button {
+            flex: 1;
+            padding: 8px;
+            font-size: 12px;
         }
     </style>
 </head>
@@ -84,12 +172,23 @@
 
     <h2>Pixel Art 8x8</h2>
     <div id="status">Подключение к брокеру…</div>
+    <div class="boards-status">
+        <span class="board-pill"><span class="dot" id="dot-my"></span>Моя: <span id="st-my">?</span></span>
+        <span class="board-pill"><span class="dot" id="dot-parents"></span>Родители: <span id="st-parents">?</span></span>
+    </div>
 
     <div id="grid"></div>
 
     <div class="controls">
-        <label>Цвет: <input type="color" id="colorPicker" value="#ff0000"></label>
+        <label style="display:inline-flex;align-items:center;gap:6px;">Цвет: <input type="color" id="colorPicker" value="#ff0000"></label>
+        <button class="secondary" id="eraserBtn" type="button">Ластик</button>
         <button class="danger" id="clearBtn" type="button">Очистить</button>
+    </div>
+
+    <div class="bri-row">
+        <label for="briRange">Яркость:</label>
+        <input type="range" id="briRange" min="16" max="255" value="128">
+        <span id="briVal">128</span>
     </div>
 
     <div class="target-selector">
@@ -98,39 +197,116 @@
         <button class="send-btn" data-target="all" type="button" disabled>Всем</button>
     </div>
 
+    <details class="settings" id="settingsBox">
+        <summary>⚙️ Настройки брокера</summary>
+        <div class="settings-form">
+            <label>
+                Пресет брокера:
+                <select id="cfgPreset">
+                    <option value="wss://test.mosquitto.org:8081/mqtt">test.mosquitto.org (без регистрации)</option>
+                    <option value="wss://srv2.clusterfly.ru:9994/">srv2.clusterfly.ru (РФ, с паролем)</option>
+                    <option value="wss://broker.connectmq.com:8084/mqtt">broker.connectmq.com (Турция)</option>
+                    <option value="wss://broker.hivemq.com:8884/mqtt">broker.hivemq.com</option>
+                    <option value="wss://broker.emqx.io:8084/mqtt">broker.emqx.io</option>
+                    <option value="custom">Свой URL…</option>
+                </select>
+            </label>
+            <label>
+                Broker WSS URL:
+                <input type="text" id="cfgBroker" placeholder="wss://test.mosquitto.org:8081/mqtt">
+            </label>
+            <label>
+                Префикс топиков (как в WLED без /my):
+                <input type="text" id="cfgPrefix" placeholder="am_7e4b91c2a8">
+            </label>
+            <label>
+                Username (если нужен):
+                <input type="text" id="cfgUser" autocomplete="off">
+            </label>
+            <label>
+                Password (если нужен):
+                <input type="password" id="cfgPass" autocomplete="off">
+            </label>
+            <div class="settings-actions">
+                <button type="button" id="saveCfgBtn">Сохранить</button>
+                <button type="button" class="secondary" id="resetCfgBtn">Сброс</button>
+            </div>
+        </div>
+    </details>
+
     <script>
-        // ---------- Настройки ----------
-        // Брокер: WebSocket поверх TLS (страница на https, поэтому нужен wss)
-        const BROKER_URL = "wss://broker.hivemq.com:8884/mqtt";
-
-        // Топики матриц. Желательно заменить на длинные уникальные имена
-        // (и такие же прописать в WLED), т.к. брокер публичный.
-        const TOPICS = {
-            my: "artmatrix_il/my/api",
-            parents: "artmatrix_il/parents/api",
-            all: "artmatrix_il/all/api"
+        // ---------- Настройки по умолчанию ----------
+        const DEFAULTS = {
+            brokerUrl: "wss://test.mosquitto.org:8081/mqtt",
+            prefix: "am_7e4b91c2a8",
+            username: "",
+            password: "",
+            brightness: 128
         };
-
-        const BRIGHTNESS = 128;
 
         // true  — «змейка» исправляется здесь, в коде страницы
         //         (в WLED Serpentine при этом должен быть ВЫКЛЮЧЕН)
         // false — если «змейка» настроена в WLED (2D Matrix + Serpentine)
         const FIX_SERPENTINE = true;
+        const STORAGE_KEY = "artmatrix_cfg_v2";
+
+        function loadConfig() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+            } catch (e) {}
+            return { ...DEFAULTS };
+        }
+
+        function saveConfig(cfg) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+            } catch (e) {}
+        }
+
+        let config = loadConfig();
+
+        function cleanPrefix(p) {
+            return (p || DEFAULTS.prefix).trim().replace(/^\/+|\/+$/g, '');
+        }
+
+        function getTopics() {
+            const p = cleanPrefix(config.prefix);
+            return {
+                my: `${p}/my/api`,
+                parents: `${p}/parents/api`,
+                all: `${p}/all/api`,
+                myStatus: `${p}/my/status`,
+                parentsStatus: `${p}/parents/status`
+            };
+        }
 
         // ---------- Telegram ----------
-        const tg = window.Telegram.WebApp;
-        tg.ready();
-        tg.expand();
+        const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+        }
 
         // ---------- Статус ----------
         const statusEl = document.getElementById('status');
         const sendButtons = document.querySelectorAll('.send-btn');
+        const dotMy = document.getElementById('dot-my');
+        const stMy = document.getElementById('st-my');
+        const dotParents = document.getElementById('dot-parents');
+        const stParents = document.getElementById('st-parents');
         let statusTimer = null;
 
         function setStatus(text, cls) {
             statusEl.textContent = text;
             statusEl.className = cls || '';
+        }
+
+        function setBoardStatus(who, state) {
+            const dot = who === 'my' ? dotMy : dotParents;
+            const label = who === 'my' ? stMy : stParents;
+            dot.className = 'dot' + (state === 'online' ? ' online' : state === 'offline' ? ' offline' : '');
+            label.textContent = state === 'online' ? 'online' : state === 'offline' ? 'offline' : '?';
         }
 
         function setConnected(connected) {
@@ -142,15 +318,40 @@
             setStatus(text, cls);
             clearTimeout(statusTimer);
             statusTimer = setTimeout(() => {
-                if (client.connected) setStatus('Подключено к брокеру', 'ok');
+                if (client && client.connected) setStatus('Подключено к брокеру', 'ok');
             }, 2500);
         }
 
         // ---------- Сетка 8x8 ----------
         const grid = document.getElementById('grid');
         const colorPicker = document.getElementById('colorPicker');
+        const eraserBtn = document.getElementById('eraserBtn');
+        const briRange = document.getElementById('briRange');
+        const briVal = document.getElementById('briVal');
+
         const pixels = new Array(64).fill("000000");
         let isDrawing = false;
+        let isEraser = false;
+
+        briRange.value = config.brightness;
+        briVal.textContent = config.brightness;
+        briRange.addEventListener('input', () => {
+            config.brightness = Number(briRange.value);
+            briVal.textContent = config.brightness;
+            saveConfig(config);
+        });
+
+        eraserBtn.addEventListener('click', () => {
+            isEraser = !isEraser;
+            eraserBtn.classList.toggle('active', isEraser);
+        });
+
+        colorPicker.addEventListener('input', () => {
+            if (isEraser) {
+                isEraser = false;
+                eraserBtn.classList.remove('active');
+            }
+        });
 
         for (let i = 0; i < 64; i++) {
             const cell = document.createElement('div');
@@ -160,7 +361,7 @@
         }
 
         function paint(cell) {
-            const color = colorPicker.value;
+            const color = isEraser ? '#000000' : colorPicker.value;
             cell.style.backgroundColor = color;
             pixels[Number(cell.dataset.index)] = color.replace('#', '').toUpperCase();
         }
@@ -177,7 +378,6 @@
             });
         }
 
-        // Мышь
         grid.addEventListener('mousedown', (e) => {
             if (e.target.classList.contains('cell')) {
                 isDrawing = true;
@@ -189,7 +389,6 @@
         });
         window.addEventListener('mouseup', () => { isDrawing = false; });
 
-        // Касания (рисование проведением пальца)
         grid.addEventListener('touchstart', (e) => {
             isDrawing = true;
             const t = e.touches[0];
@@ -209,41 +408,115 @@
         window.addEventListener('touchend', () => { isDrawing = false; });
         window.addEventListener('touchcancel', () => { isDrawing = false; });
 
-        // Кнопка «Очистить»
         document.getElementById('clearBtn').addEventListener('click', clearGrid);
 
         // ---------- MQTT ----------
-        const client = mqtt.connect(BROKER_URL, {
-            clientId: 'artmatrix_ui_' + Math.random().toString(16).slice(2, 10),
-            keepalive: 30,
-            reconnectPeriod: 2000,
-            connectTimeout: 10000,
-            clean: true
+        let client = null;
+
+        function connectMqtt() {
+            if (client) {
+                try { client.end(true); } catch (e) {}
+                client = null;
+            }
+            setConnected(false);
+            setBoardStatus('my', '?');
+            setBoardStatus('parents', '?');
+            setStatus('Подключение к брокеру…');
+
+            const topics = getTopics();
+            const opts = {
+                clientId: 'artmatrix_ui_' + Math.random().toString(16).slice(2, 10),
+                keepalive: 25,
+                reconnectPeriod: 2000,
+                connectTimeout: 10000,
+                clean: true
+            };
+            if (config.username) {
+                opts.username = config.username;
+                if (config.password) opts.password = config.password;
+            }
+
+            const currentClient = mqtt.connect(config.brokerUrl, opts);
+            client = currentClient;
+
+            currentClient.on('connect', () => {
+                if (client !== currentClient) return;
+                setConnected(true);
+                currentClient.subscribe([topics.myStatus, topics.parentsStatus], { qos: 0 });
+            });
+            currentClient.on('message', (topic, message) => {
+                if (client !== currentClient) return;
+                const val = message.toString().trim();
+                if (topic === topics.myStatus) setBoardStatus('my', val);
+                else if (topic === topics.parentsStatus) setBoardStatus('parents', val);
+            });
+            currentClient.on('reconnect', () => {
+                if (client !== currentClient) return;
+                setConnected(false);
+                setStatus('Переподключение…');
+            });
+            currentClient.on('offline', () => {
+                if (client !== currentClient) return;
+                setConnected(false);
+                setStatus('Нет соединения с брокером', 'err');
+            });
+            currentClient.on('error', (err) => {
+                if (client !== currentClient) return;
+                setConnected(false);
+                setStatus('Ошибка MQTT: ' + (err && err.message ? err.message : err), 'err');
+            });
+        }
+
+        // ---------- UI настроек ----------
+        const cfgPreset = document.getElementById('cfgPreset');
+        const cfgBroker = document.getElementById('cfgBroker');
+        const cfgPrefix = document.getElementById('cfgPrefix');
+        const cfgUser = document.getElementById('cfgUser');
+        const cfgPass = document.getElementById('cfgPass');
+
+        function populateSettingsForm() {
+            cfgBroker.value = config.brokerUrl;
+            cfgPrefix.value = config.prefix;
+            cfgUser.value = config.username || '';
+            cfgPass.value = config.password || '';
+            const matching = Array.from(cfgPreset.options).some(o => o.value === config.brokerUrl);
+            cfgPreset.value = matching ? config.brokerUrl : 'custom';
+        }
+
+        cfgPreset.addEventListener('change', () => {
+            if (cfgPreset.value !== 'custom') cfgBroker.value = cfgPreset.value;
         });
 
-        client.on('connect', () => setConnected(true));
-        client.on('reconnect', () => {
-            setConnected(false);
-            setStatus('Переподключение…');
+        document.getElementById('saveCfgBtn').addEventListener('click', () => {
+            config.brokerUrl = cfgBroker.value.trim() || DEFAULTS.brokerUrl;
+            config.prefix = cleanPrefix(cfgPrefix.value);
+            config.username = cfgUser.value.trim();
+            config.password = cfgPass.value;
+            saveConfig(config);
+            populateSettingsForm();
+            document.getElementById('settingsBox').open = false;
+            connectMqtt();
         });
-        client.on('offline', () => {
-            setConnected(false);
-            setStatus('Нет соединения с брокером', 'err');
+
+        document.getElementById('resetCfgBtn').addEventListener('click', () => {
+            config = { ...DEFAULTS };
+            saveConfig(config);
+            briRange.value = config.brightness;
+            briVal.textContent = config.brightness;
+            populateSettingsForm();
+            connectMqtt();
         });
-        client.on('error', (err) => {
-            setConnected(false);
-            setStatus('Ошибка MQTT: ' + (err && err.message ? err.message : err), 'err');
-        });
+
+        populateSettingsForm();
+        connectMqtt();
 
         // ---------- Отправка на матрицу ----------
         function sendData(target) {
-            if (!client.connected) {
+            if (!client || !client.connected) {
                 flashStatus('Нет соединения с брокером', 'err');
                 return;
             }
 
-            // Раскладываем пиксели по реальным адресам светодиодов
-            // (в строках 1, 3, 5, 7 порядок светодиодов обратный)
             const leds = new Array(64).fill("000000");
             for (let row = 0; row < 8; row++) {
                 for (let col = 0; col < 8; col++) {
@@ -253,9 +526,6 @@
                 }
             }
 
-            // Компактный формат WLED: сначала заливка всего чёрным,
-            // затем только цветные участки: [старт, стоп (не включая), "HEX"]
-            // или [индекс, "HEX"] для одиночного светодиода
             const wledI = [0, 64, "000000"];
             let start = 0;
             while (start < 64) {
@@ -270,18 +540,21 @@
 
             const payload = JSON.stringify({
                 on: true,
-                bri: BRIGHTNESS,
+                bri: Number(config.brightness) || 128,
                 seg: [{ i: wledI }]
             });
 
-            const topic = TOPICS[target] || TOPICS.my;
+            const topics = getTopics();
+            const topic = topics[target] || topics.my;
+
+            const targetLabel = target === 'my' ? 'Мне' : target === 'parents' ? 'Родителям' : 'Всем';
 
             client.publish(topic, payload, { qos: 1 }, (err) => {
                 if (err) {
                     flashStatus('Не удалось отправить: ' + err.message, 'err');
                 } else {
-                    flashStatus('✅ Отправлено: ' + target, 'ok');
-                    if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+                    flashStatus('✅ Отправлено: ' + targetLabel, 'ok');
+                    if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
                 }
             });
         }
