@@ -1,0 +1,65 @@
+name: Build Patched WLED ESP32
+
+on:
+  push:
+    branches:
+      - wled-build
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout patch scripts
+        uses: actions/checkout@v4
+
+      - name: Checkout WLED v16.0.1
+        uses: actions/checkout@v4
+        with:
+          repository: wled/WLED
+          ref: v16.0.1
+          path: wled-src
+
+      - name: Apply MQTT reliability patch
+        run: |
+          python3 patch_wled.py wled-src
+          git -C wled-src diff
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: wled-src/package-lock.json
+
+      - name: Install Node dependencies
+        working-directory: wled-src
+        run: npm ci
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: wled-src/requirements.txt
+
+      - name: Install PlatformIO
+        working-directory: wled-src
+        run: pip install -r requirements.txt
+
+      - name: Build WLED esp32dev
+        working-directory: wled-src
+        run: pio run -e esp32dev
+
+      - name: Collect binary
+        run: |
+          mkdir -p out
+          cp -v wled-src/build_output/release/*.bin out/ || true
+          cp -v wled-src/.pio/build/esp32dev/firmware.bin out/WLED_16.0.1_ESP32_MQTTFix.bin || true
+          ls -lh out/
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wled-esp32-mqttfix
+          path: out/*.bin
