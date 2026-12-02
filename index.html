@@ -31,28 +31,79 @@
         #status.err { color: #ff6b6b; }
         .boards-status {
             display: flex;
+            flex-direction: column;
             gap: 8px;
-            margin-bottom: 10px;
+            margin-bottom: 12px;
             font-size: 12px;
             color: #bbb;
-            flex-wrap: wrap;
-            justify-content: center;
-            max-width: 340px;
-        }
-        .board-pill {
-            display: inline-flex;
+            width: 100%;
+            max-width: 320px;
             align-items: center;
-            gap: 5px;
+        }
+        .board-card {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
             background: #242424;
-            color: #ddd;
-            padding: 4px 10px;
-            border-radius: 12px;
             border: 1px solid #333;
+            border-radius: 10px;
+            padding: 8px 10px;
+        }
+        .board-preview {
+            width: 44px;
+            height: 44px;
+            border-radius: 6px;
+            background: #0d0d0d;
+            border: 1px solid #383838;
+            flex-shrink: 0;
+            cursor: pointer;
+            image-rendering: pixelated;
+        }
+        .board-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .board-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #eee;
+        }
+        .board-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .board-meta {
+            font-size: 11px;
+            color: #999;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .board-actions {
+            display: flex;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .icon-btn {
+            background: #323232;
+            color: #ddd;
+            border: 1px solid #444;
+            padding: 6px 8px;
+            border-radius: 7px;
             font-size: 12px;
             font-weight: normal;
-            cursor: pointer;
+            line-height: 1;
         }
-        .board-pill:hover { border-color: #555; }
+        .icon-btn:hover:not(:disabled) { border-color: #666; background: #3d3d3d; }
+        .icon-btn:disabled { opacity: 0.4; background: #262626; }
         .dot {
             width: 8px;
             height: 8px;
@@ -226,6 +277,60 @@
             padding: 7px 8px;
             font-size: 12px;
         }
+        .modal.warn {
+            border-color: #ff4b4b;
+            box-shadow: 0 0 24px rgba(255, 75, 75, 0.28);
+        }
+        .modal.warn h3 { color: #ff6b6b; }
+        .warn-text {
+            font-size: 13px;
+            line-height: 1.45;
+            color: #f2f2f2;
+            margin: 0;
+        }
+        .warn-sub {
+            font-size: 12px;
+            color: #ffb4b4;
+            background: rgba(255, 75, 75, 0.12);
+            border: 1px solid rgba(255, 75, 75, 0.35);
+            border-radius: 6px;
+            padding: 8px 9px;
+            line-height: 1.4;
+        }
+        #toast {
+            position: fixed;
+            bottom: 18px;
+            left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            background: #2b2b2b;
+            color: #fff;
+            border: 1px solid #444;
+            border-radius: 20px;
+            padding: 8px 14px;
+            font-size: 13px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 120;
+            max-width: 90vw;
+            text-align: center;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+        }
+        #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #toast.ok { border-color: #4cd964; color: #aef4ba; }
+        #toast.err { border-color: #ff6b6b; color: #ffb4b4; }
+        .contact-btn {
+            margin-top: 12px;
+            width: 100%;
+            max-width: 320px;
+            background: #242424;
+            border: 1px solid #383838;
+            color: #8fd1ff;
+            font-size: 13px;
+            font-weight: normal;
+            padding: 9px 12px;
+        }
+        .contact-btn:hover { border-color: #2ea6ff; color: #fff; }
     </style>
 </head>
 <body>
@@ -276,12 +381,18 @@
                 Password (если нужен):
                 <input type="password" id="cfgPass" autocomplete="off">
             </label>
+            <label>
+                Ваше имя (если открыто не в Telegram):
+                <input type="text" id="cfgAuthor" maxlength="32" placeholder="Авто из Telegram">
+            </label>
             <div class="settings-actions">
                 <button type="button" id="saveCfgBtn">Сохранить</button>
                 <button type="button" class="secondary" id="resetCfgBtn">Сброс</button>
             </div>
         </div>
     </details>
+
+    <button type="button" class="contact-btn" id="contactAuthorBtn">💬 Написать автору (@qyuwee)</button>
 
     <!-- Модалка добавления матрицы -->
     <div class="modal-bg" id="addModal">
@@ -339,6 +450,18 @@
         </div>
     </div>
 
+    <!-- Модалка предупреждения о запрещённой символике -->
+    <div class="modal-bg" id="warnModal" style="z-index: 90;">
+        <div class="modal warn">
+            <h3>⚠️ Отправка запрещена</h3>
+            <p class="warn-text">Такое рисовать и отправлять на матрицу нельзя.</p>
+            <div class="warn-sub" id="warnDetails">Обнаружена запрещённая символика. При повторной попытке отправки такого рисунка последует блокировка.</div>
+            <button type="button" class="danger" data-close="warnModal">Понятно</button>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
     <script>
         // ---------- Настройки по умолчанию ----------
         const BOT_USERNAME = "matrixartbot";
@@ -346,7 +469,8 @@
             brokerUrl: "wss://test.mosquitto.org:8081/mqtt",
             username: "",
             password: "",
-            brightness: 128
+            brightness: 128,
+            authorName: ""
         };
 
         // true  — «змейка» исправляется здесь, в коде страницы
@@ -363,7 +487,31 @@
             tg.ready();
             tg.expand();
         }
-        const hasCloud = Boolean(tg && tg.CloudStorage && tg.CloudStorage.getItem && tg.CloudStorage.setItem);
+        const hasCloud = Boolean(
+            tg && tg.CloudStorage && tg.CloudStorage.getItem && tg.CloudStorage.setItem
+            && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9')
+        );
+
+        function openTelegramUrl(url) {
+            if (tg && tg.initData && tg.openTelegramLink) {
+                tg.openTelegramLink(url);
+            } else {
+                window.open(url, '_blank', 'noopener,noreferrer');
+            }
+        }
+
+        function getAuthorName() {
+            const custom = String(config && config.authorName || '').trim();
+            if (custom) return custom.slice(0, 48);
+            const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+            if (u) {
+                const full = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
+                if (u.username && full) return `${full} (@${u.username})`.slice(0, 48);
+                if (u.username) return `@${u.username}`.slice(0, 48);
+                if (full) return full.slice(0, 48);
+            }
+            return 'Гость (браузер)';
+        }
 
         function loadConfig() {
             try {
@@ -430,10 +578,12 @@
             try {
                 const ta = document.createElement('textarea');
                 ta.value = text;
+                ta.readOnly = true;
                 ta.style.position = 'fixed';
                 ta.style.opacity = '0';
                 document.body.appendChild(ta);
                 ta.select();
+                ta.setSelectionRange(0, text.length);
                 const ok = document.execCommand('copy');
                 document.body.removeChild(ta);
                 return ok;
@@ -446,6 +596,7 @@
         let boards = [];
         try { boards = parseBoards(localStorage.getItem(BOARDS_KEY)); } catch (e) {}
         let boardStates = {}; // code -> 'online' | 'offline' | '?'
+        let boardLast = {};   // code -> { pixels: string[64], bri, author, ts }
         let subscribedCodes = new Set();
         let isConnected = false;
         let editingCode = null;
@@ -454,19 +605,77 @@
         const statusEl = document.getElementById('status');
         const boardsStatusEl = document.getElementById('boardsStatus');
         const targetSelectorEl = document.getElementById('targetSelector');
+        const toastEl = document.getElementById('toast');
         let statusTimer = null;
+        let toastTimer = null;
 
         function setStatus(text, cls) {
             statusEl.textContent = text;
             statusEl.className = cls || '';
         }
 
+        function showToast(text, cls) {
+            toastEl.textContent = text;
+            toastEl.className = 'show' + (cls ? ' ' + cls : '');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastEl.className = '';
+            }, 2400);
+        }
+
         function flashStatus(text, cls) {
             setStatus(text, cls);
+            if (document.querySelector('.modal-bg.open')) showToast(text, cls);
             clearTimeout(statusTimer);
             statusTimer = setTimeout(() => {
                 if (client && client.connected) setStatus('Подключено к брокеру', 'ok');
             }, 2500);
+        }
+
+        function formatLastTime(ts) {
+            const n = Number(ts);
+            if (!n || !Number.isFinite(n)) return '';
+            const d = new Date(n);
+            const now = new Date();
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mm = String(d.getMinutes()).padStart(2, '0');
+            if (d.toDateString() === now.toDateString()) return `${hh}:${mm}`;
+            const dd = String(d.getDate()).padStart(2, '0');
+            const mo = String(d.getMonth() + 1).padStart(2, '0');
+            return `${dd}.${mo} ${hh}:${mm}`;
+        }
+
+        function drawPreviewCanvas(canvas, lastData) {
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#202020';
+            ctx.fillRect(0, 0, 48, 48);
+            const arr = lastData && Array.isArray(lastData.pixels) ? lastData.pixels : null;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const hex = arr ? (arr[r * 8 + c] || '000000') : '0b0b0b';
+                    ctx.fillStyle = '#' + hex;
+                    ctx.fillRect(c * 6, r * 6, 5, 5);
+                }
+            }
+        }
+
+        function loadBoardToEditor(b) {
+            const last = boardLast[b.code];
+            if (!last || !Array.isArray(last.pixels)) return;
+            const cells = grid.querySelectorAll('.cell');
+            for (let i = 0; i < 64; i++) {
+                const hex = last.pixels[i] || '000000';
+                pixels[i] = hex;
+                if (cells[i]) cells[i].style.backgroundColor = '#' + hex;
+            }
+            if (last.bri >= 16 && last.bri <= 255) {
+                config.brightness = last.bri;
+                briRange.value = config.brightness;
+                briVal.textContent = config.brightness;
+                saveConfig(config);
+            }
+            flashStatus(`Рисунок с «${b.name}» загружен в редактор`, 'ok');
+            showToast(`Загружен рисунок с «${b.name}»`, 'ok');
         }
 
         function renderBoardsUI() {
@@ -481,17 +690,63 @@
             } else {
                 boards.forEach(b => {
                     const st = boardStates[b.code] || '?';
-                    const pill = document.createElement('button');
-                    pill.type = 'button';
-                    pill.className = 'board-pill';
-                    pill.title = 'Настройки и инвайт-ссылка';
+                    const last = boardLast[b.code];
+
+                    const card = document.createElement('div');
+                    card.className = 'board-card';
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 48;
+                    canvas.height = 48;
+                    canvas.className = 'board-preview';
+                    canvas.title = last ? 'Нажмите, чтобы перенести в редактор' : 'Пока нет данных о рисунке';
+                    drawPreviewCanvas(canvas, last);
+                    if (last) canvas.addEventListener('click', () => loadBoardToEditor(b));
+
+                    const info = document.createElement('div');
+                    info.className = 'board-info';
+
+                    const head = document.createElement('div');
+                    head.className = 'board-head';
                     const dot = document.createElement('span');
                     dot.className = 'dot' + (st === 'online' ? ' online' : st === 'offline' ? ' offline' : '');
-                    const label = document.createElement('span');
-                    label.textContent = `${b.name}: ${st}`;
-                    pill.append(dot, label);
-                    pill.addEventListener('click', () => openManageModal(b.code));
-                    boardsStatusEl.appendChild(pill);
+                    const nameEl = document.createElement('span');
+                    nameEl.className = 'board-name';
+                    nameEl.textContent = `${b.name} (${st})`;
+                    head.append(dot, nameEl);
+
+                    const meta = document.createElement('div');
+                    meta.className = 'board-meta';
+                    if (last) {
+                        const when = formatLastTime(last.ts);
+                        meta.textContent = `Изм.: ${last.author}` + (when ? ` • ${when}` : '');
+                        meta.title = meta.textContent;
+                    } else {
+                        meta.textContent = 'Рисунок ещё не отправлялся';
+                    }
+                    info.append(head, meta);
+
+                    const actions = document.createElement('div');
+                    actions.className = 'board-actions';
+
+                    const takeBtn = document.createElement('button');
+                    takeBtn.type = 'button';
+                    takeBtn.className = 'icon-btn';
+                    takeBtn.textContent = '↙';
+                    takeBtn.title = 'Загрузить рисунок в редактор';
+                    takeBtn.disabled = !last;
+                    takeBtn.addEventListener('click', () => loadBoardToEditor(b));
+
+                    const cfgBtn = document.createElement('button');
+                    cfgBtn.type = 'button';
+                    cfgBtn.className = 'icon-btn';
+                    cfgBtn.textContent = '⚙';
+                    cfgBtn.title = 'Настройки и инвайт-ссылка';
+                    cfgBtn.addEventListener('click', () => openManageModal(b.code));
+
+                    actions.append(takeBtn, cfgBtn);
+                    card.append(canvas, info, actions);
+                    boardsStatusEl.appendChild(card);
 
                     const sendBtn = document.createElement('button');
                     sendBtn.type = 'button';
@@ -538,6 +793,14 @@
         const editName = document.getElementById('editName');
         const manageCode = document.getElementById('manageCode');
         const manageInvite = document.getElementById('manageInvite');
+        const warnModal = document.getElementById('warnModal');
+        const warnDetails = document.getElementById('warnDetails');
+
+        function showForbiddenWarning(reason) {
+            warnDetails.textContent = `Обнаружено: ${reason}. При повторной попытке отправки такого рисунка последует блокировка.`;
+            warnModal.classList.add('open');
+            if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
+        }
 
         function updateTopicHint() {
             wledTopicHint.textContent = sanitizeCode(addCode.value) || '—';
@@ -567,7 +830,7 @@
             });
         });
 
-        [addModal, manageModal].forEach(m => {
+        [addModal, manageModal, warnModal].forEach(m => {
             m.addEventListener('click', (e) => {
                 if (e.target === m) m.classList.remove('open');
             });
@@ -625,13 +888,17 @@
             if (!b) return;
             const link = manageInvite.textContent;
             const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Доступ к матрице «' + b.name + '»')}`;
-            if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
-            else window.open(url, '_blank', 'noopener,noreferrer');
+            openTelegramUrl(url);
+        });
+
+        document.getElementById('contactAuthorBtn').addEventListener('click', () => {
+            openTelegramUrl('https://t.me/qyuwee');
         });
 
         document.getElementById('deleteBoardBtn').addEventListener('click', () => {
             boards = boards.filter(x => x.code !== editingCode);
             delete boardStates[editingCode];
+            delete boardLast[editingCode];
             saveBoards();
             syncSubscriptions();
             renderBoardsUI();
@@ -751,15 +1018,34 @@
             const desired = new Set(boards.map(b => b.code));
             for (const code of subscribedCodes) {
                 if (!desired.has(code)) {
-                    client.unsubscribe(`${code}/status`);
+                    client.unsubscribe([`${code}/status`, `${code}/last`]);
                     subscribedCodes.delete(code);
                 }
             }
             for (const code of desired) {
                 if (!subscribedCodes.has(code)) {
                     client.subscribe(`${code}/status`, { qos: 0 });
+                    client.subscribe(`${code}/last`, { qos: 0 });
                     subscribedCodes.add(code);
                 }
+            }
+        }
+
+        function parseLastPayload(raw) {
+            try {
+                const obj = JSON.parse(raw);
+                if (!obj || typeof obj.p !== 'string' || !/^[0-9a-fA-F]{384}$/.test(obj.p)) return null;
+                const arr = new Array(64);
+                const up = obj.p.toUpperCase();
+                for (let i = 0; i < 64; i++) arr[i] = up.slice(i * 6, i * 6 + 6);
+                return {
+                    pixels: arr,
+                    bri: Number(obj.bri) || 128,
+                    author: String(obj.author || '').trim().slice(0, 48) || 'Неизвестно',
+                    ts: Number(obj.ts) || 0
+                };
+            } catch (e) {
+                return null;
             }
         }
 
@@ -770,6 +1056,7 @@
             }
             subscribedCodes.clear();
             boardStates = {};
+            boardLast = {};
             setConnected(false);
             renderBoardsUI();
 
@@ -796,24 +1083,37 @@
 
             currentClient.on('connect', () => {
                 if (client !== currentClient) return;
+                subscribedCodes.clear();
                 setConnected(true);
                 syncSubscriptions();
             });
             currentClient.on('message', (topic, message) => {
                 if (client !== currentClient) return;
-                if (!topic.endsWith('/status')) return;
-                const code = topic.slice(0, -'/status'.length);
-                boardStates[code] = message.toString().trim();
-                renderBoardsUI();
+                if (topic.endsWith('/status')) {
+                    const code = topic.slice(0, -'/status'.length);
+                    boardStates[code] = message.toString().trim();
+                    renderBoardsUI();
+                } else if (topic.endsWith('/last')) {
+                    const code = topic.slice(0, -'/last'.length);
+                    const parsed = parseLastPayload(message.toString());
+                    if (parsed) {
+                        boardLast[code] = parsed;
+                        renderBoardsUI();
+                    }
+                }
             });
             currentClient.on('reconnect', () => {
                 if (client !== currentClient) return;
+                boardStates = {};
                 setConnected(false);
+                renderBoardsUI();
                 setStatus('Переподключение…');
             });
             currentClient.on('offline', () => {
                 if (client !== currentClient) return;
+                boardStates = {};
                 setConnected(false);
+                renderBoardsUI();
                 setStatus('Нет соединения с брокером', 'err');
             });
             currentClient.on('error', (err) => {
@@ -828,12 +1128,14 @@
         const cfgBroker = document.getElementById('cfgBroker');
         const cfgUser = document.getElementById('cfgUser');
         const cfgPass = document.getElementById('cfgPass');
+        const cfgAuthor = document.getElementById('cfgAuthor');
 
         function populateSettingsForm() {
             cfgBroker.value = config.brokerUrl;
             cfgUser.value = config.username || '';
             cfgPass.value = config.password || '';
-            const matching = Array.from(cfgPreset.options).some(o => o.value === config.brokerUrl);
+            cfgAuthor.value = config.authorName || '';
+            const matching = Array.from(cfgPreset.options).some(o => o.value !== 'custom' && o.value === config.brokerUrl);
             cfgPreset.value = matching ? config.brokerUrl : 'custom';
         }
 
@@ -841,10 +1143,17 @@
             if (cfgPreset.value !== 'custom') cfgBroker.value = cfgPreset.value;
         });
 
+        cfgBroker.addEventListener('input', () => {
+            const v = cfgBroker.value.trim();
+            const matching = Array.from(cfgPreset.options).some(o => o.value !== 'custom' && o.value === v);
+            cfgPreset.value = matching ? v : 'custom';
+        });
+
         document.getElementById('saveCfgBtn').addEventListener('click', () => {
             config.brokerUrl = cfgBroker.value.trim() || DEFAULTS.brokerUrl;
             config.username = cfgUser.value.trim();
             config.password = cfgPass.value;
+            config.authorName = cfgAuthor.value.trim().slice(0, 32);
             saveConfig(config);
             populateSettingsForm();
             document.getElementById('settingsBox').open = false;
@@ -860,13 +1169,271 @@
             connectMqtt();
         });
 
+        // ---------- Проверка запрещённой символики (8x8) ----------
+        function classifyPixelColor(hex) {
+            const r = parseInt(hex.slice(0, 2), 16) / 255;
+            const g = parseInt(hex.slice(2, 4), 16) / 255;
+            const b = parseInt(hex.slice(4, 6), 16) / 255;
+            const mx = Math.max(r, g, b);
+            const mn = Math.min(r, g, b);
+            const d = mx - mn;
+            let h = 0;
+            if (d !== 0) {
+                if (mx === r) h = ((g - b) / d) % 6;
+                else if (mx === g) h = (b - r) / d + 2;
+                else h = (r - g) / d + 4;
+                h *= 60;
+                if (h < 0) h += 360;
+            }
+            const s = mx === 0 ? 0 : d / mx;
+            if (mx < 0.14) return 'off';
+            if (mx >= 0.60 && s <= 0.28) return 'white';
+            if (mx >= 0.20 && s >= 0.34) {
+                if (h >= 342 || h <= 16) return 'red';
+                if (h > 16 && h < 38) return 'orange';
+                if (h >= 38 && h <= 68 && mx >= 0.36) return 'yellow';
+                if (h > 72 && h < 168) return 'green';
+                if (h >= 175 && h <= 258) return 'blue';
+            }
+            return 'other';
+        }
+
+        function checkFlagBands(colors) {
+            for (const axis of ['rows', 'cols']) {
+                const lines = [];
+                for (let i = 0; i < 8; i++) {
+                    const counts = {};
+                    let lit = 0;
+                    for (let j = 0; j < 8; j++) {
+                        const c = colors[axis === 'rows' ? i * 8 + j : j * 8 + i];
+                        if (c !== 'off') {
+                            lit++;
+                            counts[c] = (counts[c] || 0) + 1;
+                        }
+                    }
+                    if (lit < 5) {
+                        lines.push('off');
+                        continue;
+                    }
+                    let domC = 'mixed';
+                    let domN = 0;
+                    for (const [k, v] of Object.entries(counts)) {
+                        if (v > domN) { domN = v; domC = k; }
+                    }
+                    lines.push(domN >= 5 && domN / lit >= 0.72 ? domC : 'mixed');
+                }
+                let l = 0, r = 7;
+                while (l <= r && lines[l] === 'off') l++;
+                while (r >= l && lines[r] === 'off') r--;
+                const core = lines.slice(l, r + 1);
+                if (!core.length || core.includes('off') || core.includes('mixed')) continue;
+
+                const bands = [];
+                for (const c of core) {
+                    if (!bands.length || bands[bands.length - 1][0] !== c) bands.push([c, 1]);
+                    else bands[bands.length - 1][1]++;
+                }
+                const seq = bands.map(x => x[0]).join(',');
+                const totalH = bands.reduce((s, x) => s + x[1], 0);
+                const minH = Math.min(...bands.map(x => x[1]));
+
+                if ((seq === 'white,blue,red' || seq === 'red,blue,white') && totalH >= 5) {
+                    return 'флаг России';
+                }
+                if ((seq === 'blue,yellow' || seq === 'yellow,blue') && minH >= 2 && totalH >= 4) {
+                    return 'флаг Украины';
+                }
+            }
+            let redCnt = 0, blueDiag = 0;
+            for (let i = 0; i < 64; i++) if (colors[i] === 'red') redCnt++;
+            for (let i = 0; i < 8; i++) {
+                if (colors[i * 8 + i] === 'blue') blueDiag++;
+                if (colors[i * 8 + (7 - i)] === 'blue') blueDiag++;
+            }
+            if (redCnt >= 16 && blueDiag >= 12) return 'политический/расистский флаг';
+            return null;
+        }
+
+        function compileTemplates(list, withSymmetries) {
+            const out = [];
+            const seen = new Set();
+            const rot90 = (m) => m[0].map((_, c) => m.map((row) => row[c]).reverse());
+            const flipH = (m) => m.map(r => [...r].reverse());
+            const pushMat = (mat) => {
+                const key = mat.map(r => r.join('')).join('/');
+                if (seen.has(key)) return;
+                seen.add(key);
+                let ones = 0;
+                for (const row of mat) for (const v of row) ones += v;
+                out.push({ h: mat.length, w: mat[0].length, mat, ones, zeros: mat.length * mat[0].length - ones });
+            };
+            for (const rows of list) {
+                let cur = rows.map(r => [...r].map(ch => ch === '#' ? 1 : 0));
+                if (!withSymmetries) {
+                    pushMat(cur);
+                } else {
+                    for (let k = 0; k < 4; k++) {
+                        pushMat(cur);
+                        pushMat(flipH(cur));
+                        cur = rot90(cur);
+                    }
+                }
+            }
+            return out;
+        }
+
+        const FORBIDDEN_TEMPLATES = [
+            {
+                name: 'свастика',
+                minRatio: 0.91,
+                templates: compileTemplates([
+                    ['#.###', '#.#..', '#####', '..#.#', '###.#'],
+                    ['#..###', '#..#..', '######', '######', '..#..#', '###..#'],
+                    ['#..###', '#..#..', '#..#..', '######', '..#..#', '###..#'],
+                    ['#..####', '#..#...', '#..#...', '#######', '...#..#', '...#..#', '####..#'],
+                    ['##.####', '##.#...', '#######', '#######', '...#.##', '####.##'],
+                    ['..#....', '.#...#.', '..#.#.#', '...#...', '#.#.#..', '.#...#.', '....#..'],
+                    ['.##....', '.#...#.', '..#.#.#', '...#...', '#.#.#..', '.#...#.', '....##.'],
+                    ['..##...', '.#..#..', '...#.#.', '.##.#.#', '..#.#..', '...#..#', '....##.'],
+                    ['..##....', '.##..#..', '..#.#.#.', '...##..#', '#..##...', '.#.#.#..', '..#..##.', '....##..'],
+                    ['##.#####', '##.##...', '##.##...', '########', '########', '...##.##', '...##.##', '#####.##'],
+                    ['#...####', '#...#...', '#...#...', '########', '...#...#', '...#...#', '...#...#', '####...#']
+                ], true)
+            },
+            {
+                name: 'экстремистская символика SS',
+                minRatio: 0.92,
+                templates: compileTemplates([
+                    ['.##..##', '#...#..', '.#...#.', '..#...#', '##..##.'],
+                    ['###.###', '#..#...', '###.###', '..#...#', '###.###'],
+                    ['.##..##', '#...#..', '.##..##', '..#...#', '##..##.'],
+                    ['.###.###', '##..##..', '.##..##.', '..##..##', '###.###.']
+                ], false)
+            },
+            {
+                name: 'расистский символ (кельтский крест)',
+                minRatio: 0.93,
+                templates: compileTemplates([
+                    ['...#...', '.#####.', '.#.#.#.', '#######', '.#.#.#.', '.#####.', '...#...'],
+                    ['...##...', '..####..', '.##..##.', '########', '########', '.##..##.', '..####..', '...##...']
+                ], true)
+            },
+            {
+                name: 'экстремистский код 1488',
+                minRatio: 0.92,
+                templates: compileTemplates([
+                    ['.#..#.#.', '##..#.#.', '.#..###.', '.#....#.', '###.###.', '#.#.#.#.', '###.###.', '#.#.#.#.'],
+                    ['.#..#.#.', '.#..###.', '.#....#.', '........', '###.###.', '#.#.#.#.', '###.###.', '#.#.#.#.']
+                ], false)
+            },
+            {
+                name: 'политическая символика Z',
+                minRatio: 0.96,
+                templates: compileTemplates([
+                    ['#####', '...#.', '..#..', '.#...', '#####'],
+                    ['######', '....#.', '...#..', '..#...', '.#....', '######'],
+                    ['#######', '.....#.', '....#..', '...#...', '..#....', '.#.....', '#######'],
+                    ['########', '......##', '.....##.', '....##..', '...##...', '..##....', '.##.....', '########'],
+                    ['########', '......#.', '.....#..', '....#...', '...#....', '..#.....', '.#......', '########']
+                ], false)
+            }
+        ];
+
+        function matchTemplateInMask(mask, tmpl, minRatio) {
+            let totalLit = 0;
+            for (let i = 0; i < 64; i++) totalLit += mask[i];
+            if (totalLit === 0) return false;
+            for (let top = 0; top <= 8 - tmpl.h; top++) {
+                for (let left = 0; left <= 8 - tmpl.w; left++) {
+                    let insideLit = 0, hitOne = 0, hitZero = 0;
+                    for (let r = 0; r < tmpl.h; r++) {
+                        for (let c = 0; c < tmpl.w; c++) {
+                            const mv = mask[(top + r) * 8 + (left + c)];
+                            if (mv) insideLit++;
+                            const tv = tmpl.mat[r][c];
+                            if (tv === 1 && mv === 1) hitOne++;
+                            else if (tv === 0 && mv === 0) hitZero++;
+                        }
+                    }
+                    if (totalLit - insideLit > 2) continue;
+                    const oneRec = hitOne / tmpl.ones;
+                    const zeroSpec = tmpl.zeros > 0 ? (hitZero / tmpl.zeros) : 1;
+                    if (oneRec >= minRatio && zeroSpec >= minRatio) return true;
+                }
+            }
+            return false;
+        }
+
+        function buildShapeMasks(colors) {
+            const masks = [colors.map(c => c === 'off' ? 0 : 1)];
+            const unique = new Set(colors);
+            if (unique.size >= 2) {
+                let r0 = 8, r1 = -1, c0 = 8, c1 = -1;
+                for (let i = 0; i < 64; i++) {
+                    if (colors[i] !== 'off') {
+                        const r = i >> 3, c = i & 7;
+                        if (r < r0) r0 = r;
+                        if (r > r1) r1 = r;
+                        if (c < c0) c0 = c;
+                        if (c > c1) c1 = c;
+                    }
+                }
+                for (const col of unique) {
+                    if (col === 'off') {
+                        if (r1 - r0 + 1 >= 5 && c1 - c0 + 1 >= 5) {
+                            const m = new Array(64).fill(0);
+                            let cnt = 0;
+                            for (let i = 0; i < 64; i++) {
+                                const r = i >> 3, c = i & 7;
+                                if (colors[i] === 'off' && r >= r0 && r <= r1 && c >= c0 && c <= c1) {
+                                    m[i] = 1;
+                                    cnt++;
+                                }
+                            }
+                            if (cnt >= 8 && cnt <= 36) masks.push(m);
+                        }
+                    } else {
+                        const m = new Array(64).fill(0);
+                        let cnt = 0;
+                        for (let i = 0; i < 64; i++) {
+                            if (colors[i] === col) { m[i] = 1; cnt++; }
+                        }
+                        if (cnt >= 8 && cnt <= 45) masks.push(m);
+                    }
+                }
+            }
+            return masks;
+        }
+
+        function detectForbiddenArt(hexGrid) {
+            const colors = hexGrid.map(classifyPixelColor);
+            const flagHit = checkFlagBands(colors);
+            if (flagHit) return flagHit;
+            const masks = buildShapeMasks(colors);
+            for (const mask of masks) {
+                for (const group of FORBIDDEN_TEMPLATES) {
+                    for (const tmpl of group.templates) {
+                        if (matchTemplateInMask(mask, tmpl, group.minRatio)) return group.name;
+                    }
+                }
+            }
+            return null;
+        }
+
         // ---------- Отправка на матрицу ----------
         function sendData(targets) {
+            if (!targets || targets.length === 0) return;
+
+            const forbidden = detectForbiddenArt(pixels);
+            if (forbidden) {
+                showForbiddenWarning(forbidden);
+                return;
+            }
+
             if (!client || !client.connected) {
                 flashStatus('Нет соединения с брокером', 'err');
                 return;
             }
-            if (!targets || targets.length === 0) return;
 
             const leds = new Array(64).fill("000000");
             for (let row = 0; row < 8; row++) {
@@ -889,10 +1456,26 @@
                 start = end;
             }
 
+            const bri = Number(config.brightness) || 128;
             const payload = JSON.stringify({
                 on: true,
-                bri: Number(config.brightness) || 128,
+                bri,
                 seg: [{ i: wledI }]
+            });
+
+            const author = getAuthorName();
+            const ts = Date.now();
+            const lastSnap = {
+                pixels: [...pixels],
+                bri,
+                author,
+                ts
+            };
+            const lastPayload = JSON.stringify({
+                p: pixels.join(''),
+                bri,
+                author,
+                ts
             });
 
             const targetLabel = targets.length === 1 ? targets[0].name : `Всем (${targets.length})`;
@@ -902,8 +1485,14 @@
             targets.forEach(b => {
                 client.publish(`${b.code}/api`, payload, { qos: 1 }, (err) => {
                     done++;
-                    if (err) lastErr = err;
+                    if (err) {
+                        lastErr = err;
+                    } else {
+                        client.publish(`${b.code}/last`, lastPayload, { qos: 1, retain: true });
+                        boardLast[b.code] = lastSnap;
+                    }
                     if (done === targets.length) {
+                        renderBoardsUI();
                         if (lastErr) {
                             flashStatus('Не удалось отправить: ' + lastErr.message, 'err');
                         } else {
