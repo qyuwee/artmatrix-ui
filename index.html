@@ -338,29 +338,248 @@
             cursor: pointer;
         }
         .contact-link:hover { text-decoration: underline; }
+        .empty-hero {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            min-height: 62vh;
+            width: 100%;
+            max-width: 320px;
+            gap: 12px;
+        }
+        .empty-hero.visible { display: flex; }
+        .hero-btn {
+            width: 100%;
+            max-width: 280px;
+            padding: 16px 22px;
+            font-size: 16px;
+            border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(46, 166, 255, 0.25);
+        }
+        .empty-caption {
+            font-size: 13px;
+            color: #9aa3ad;
+            line-height: 1.4;
+            max-width: 270px;
+        }
+        .muted-link {
+            background: none;
+            border: none;
+            padding: 4px 8px;
+            color: #777;
+            font-size: 12px;
+            font-weight: normal;
+            cursor: pointer;
+        }
+        .muted-link:hover { color: #bbb; text-decoration: underline; }
+        .workspace {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+        .workspace.hidden { display: none; }
+        .quiet-nav {
+            margin-top: 8px;
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+        .panel {
+            margin-top: 16px;
+            width: 100%;
+            max-width: 320px;
+            background: #202020;
+            border: 1px solid #303030;
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: bold;
+            color: #ccc;
+        }
+        .mini-btn {
+            background: #2e2e2e;
+            border: 1px solid #404040;
+            color: #ddd;
+            padding: 5px 9px;
+            font-size: 12px;
+            font-weight: normal;
+            border-radius: 6px;
+        }
+        .mini-btn.active { background: #2ea6ff; border-color: #2ea6ff; color: #fff; }
+        .mini-btn:disabled { opacity: 0.4; }
+        .frames-strip {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 3px 1px;
+        }
+        .frame-tile {
+            position: relative;
+            flex-shrink: 0;
+            padding: 3px;
+            border-radius: 7px;
+            border: 2px solid #333;
+            background: #141414;
+            cursor: pointer;
+        }
+        .frame-tile.active { border-color: #2ea6ff; }
+        .frame-tile canvas { display: block; width: 42px; height: 42px; border-radius: 4px; }
+        .frame-num {
+            position: absolute;
+            bottom: 2px;
+            right: 4px;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.78);
+            text-shadow: 0 1px 2px #000;
+            pointer-events: none;
+        }
+        .panel-actions {
+            display: flex;
+            gap: 6px;
+        }
+        .panel-actions button { flex: 1; }
+        .panel-note { font-size: 11px; color: #888; line-height: 1.35; }
+        .presets-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        .preset-card {
+            position: relative;
+            background: #171717;
+            border: 1px solid #323232;
+            border-radius: 8px;
+            padding: 6px 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+        }
+        .preset-card:hover { border-color: #555; }
+        .preset-card canvas { width: 44px; height: 44px; border-radius: 4px; }
+        .preset-name {
+            font-size: 11px;
+            color: #ddd;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            padding: 0 4px;
+        }
+        .preset-badge {
+            position: absolute;
+            top: 4px;
+            left: 5px;
+            font-size: 9px;
+            background: rgba(0,0,0,0.72);
+            color: #8fd1ff;
+            padding: 1px 4px;
+            border-radius: 4px;
+        }
+        .preset-del {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            background: rgba(30,30,30,0.85);
+            border: none;
+            color: #aaa;
+            font-size: 12px;
+            line-height: 1;
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+        .preset-del:hover { color: #ff6b6b; }
+        .row-inline input.field {
+            background: #141414;
+            border: 1px solid #444;
+            color: #fff;
+            border-radius: 6px;
+            padding: 6px 8px;
+            font-size: 12px;
+            font-family: Arial, sans-serif;
+        }
     </style>
 </head>
 <body>
 
     <h2>Pixel Art 8x8</h2>
     <div id="status">Подключение к брокеру…</div>
-    <div class="boards-status" id="boardsStatus"></div>
 
-    <div id="grid"></div>
-
-    <div class="controls">
-        <label style="display:inline-flex;align-items:center;gap:6px;">Цвет: <input type="color" id="colorPicker" value="#ff0000"></label>
-        <button class="secondary" id="eraserBtn" type="button">Ластик</button>
-        <button class="danger" id="clearBtn" type="button">Очистить</button>
+    <div class="empty-hero" id="emptyHero">
+        <button type="button" class="hero-btn" id="heroConnectBtn">+ Подключить матрицу</button>
+        <div class="empty-caption">Чтобы начать рисовать, подключите матрицу по коду или перейдите по инвайт-ссылке</div>
+        <button type="button" class="muted-link" id="openCanvasNoBoardBtn">Открыть холст без подключения</button>
     </div>
 
-    <div class="bri-row">
-        <label for="briRange">Яркость:</label>
-        <input type="range" id="briRange" min="16" max="255" value="128">
-        <span id="briVal">128</span>
-    </div>
+    <div class="workspace" id="workspace">
+        <div class="boards-status" id="boardsStatus"></div>
 
-    <div class="target-selector" id="targetSelector"></div>
+        <div id="grid"></div>
+
+        <div class="controls">
+            <label style="display:inline-flex;align-items:center;gap:6px;">Цвет: <input type="color" id="colorPicker" value="#ff0000"></label>
+            <button class="secondary" id="eraserBtn" type="button">Ластик</button>
+            <button class="danger" id="clearBtn" type="button">Очистить</button>
+        </div>
+
+        <div class="quiet-nav">
+            <button type="button" class="muted-link" id="jumpAnimBtn">Кадры (<span id="navFrameCount">1</span>)</button>
+            <button type="button" class="muted-link" id="jumpPresetsBtn">Пресеты</button>
+        </div>
+
+        <div class="bri-row">
+            <label for="briRange">Яркость:</label>
+            <input type="range" id="briRange" min="16" max="255" value="128">
+            <span id="briVal">128</span>
+        </div>
+
+        <div class="target-selector" id="targetSelector"></div>
+
+        <!-- Раскадровка (анимация) -->
+        <section class="panel" id="animSection">
+            <div class="panel-head">
+                <span>Анимация (кадров: <span id="frameCountVal">1</span>)</span>
+                <button type="button" class="mini-btn" id="previewAnimBtn" disabled>▶ Просмотр</button>
+            </div>
+            <div class="frames-strip" id="framesStrip"></div>
+            <div class="panel-actions">
+                <button type="button" class="mini-btn" id="addFrameBtn">+ Кадр</button>
+                <button type="button" class="mini-btn" id="dupFrameBtn">Копия</button>
+                <button type="button" class="mini-btn" id="delFrameBtn" disabled>Удалить</button>
+            </div>
+            <div class="bri-row" style="margin-top:2px;">
+                <label for="animDurRange">Интервал:</label>
+                <input type="range" id="animDurRange" min="100" max="5000" step="100" value="500">
+                <span id="animDurVal">0.5 с</span>
+            </div>
+            <div class="panel-note" id="animNote">Добавьте 2 или больше кадров — при отправке на матрицу они будут крутиться по кругу.</div>
+        </section>
+
+        <!-- Пресеты рисунков -->
+        <section class="panel" id="presetsSection">
+            <div class="panel-head">
+                <span>Пресеты рисунков</span>
+            </div>
+            <div class="row-inline">
+                <input type="text" class="field" id="presetNameInput" maxlength="24" placeholder="Название пресета">
+                <button type="button" class="mini-btn" id="savePresetBtn">Сохранить</button>
+            </div>
+            <div class="presets-grid" id="presetsList"></div>
+        </section>
+    </div>
 
     <details class="settings" id="settingsBox">
         <summary>⚙️ Настройки брокера</summary>
@@ -407,24 +626,24 @@
     <!-- Модалка добавления матрицы -->
     <div class="modal-bg" id="addModal">
         <div class="modal">
-            <h3 id="addModalTitle">Добавить матрицу</h3>
+            <h3 id="addModalTitle">Подключить матрицу</h3>
             <label>
-                Название:
+                Название (как хотите её подписать):
                 <input type="text" id="addName" maxlength="24" placeholder="Например: Моя или Родители">
             </label>
             <label>
-                Секретный код матрицы (10–12 символов):
+                Код матрицы:
                 <div class="row-inline">
-                    <input type="text" id="addCode" maxlength="32" placeholder="aj1n591nsd0" autocomplete="off" spellcheck="false">
-                    <button type="button" class="secondary" id="genCodeBtn">Новый</button>
+                    <input type="text" id="addCode" maxlength="32" autocomplete="off" spellcheck="false">
+                    <button type="button" class="secondary" id="genCodeBtn">Создать</button>
                 </div>
             </label>
             <div class="hint">
-                В WLED (Config → Sync Interfaces → MQTT → <b>Device Topic</b>) укажи этот же код: <code id="wledTopicHint">—</code>
+                Вставьте секретный код матрицы (минимум 6 символов), полученный от владельца, либо откройте пригласительную ссылку.
             </div>
             <div class="modal-actions">
                 <button type="button" class="secondary" data-close="addModal">Отмена</button>
-                <button type="button" id="confirmAddBtn">Сохранить</button>
+                <button type="button" id="confirmAddBtn">Подключить</button>
             </div>
         </div>
     </div>
@@ -441,7 +660,7 @@
                 </div>
             </label>
             <label>
-                Код (Device Topic в WLED):
+                Код подключения:
                 <div class="code-box" id="manageCode"></div>
             </label>
             <label>
@@ -489,8 +708,10 @@
         const FIX_SERPENTINE = true;
         const STORAGE_KEY = "artmatrix_cfg_v3";
         const BOARDS_KEY = "artmatrix_boards_v1";
+        const PRESETS_KEY = "artmatrix_presets_v1";
         const USER_ID_KEY = "artmatrix_uid_v1";
         const STATS_TOPIC_PREFIX = "am_qyuwee_stats_7e4b91/u";
+        const MAX_FRAMES = 16;
         const CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
 
         // ---------- Telegram ----------
@@ -636,20 +857,68 @@
         let boards = [];
         try { boards = parseBoards(localStorage.getItem(BOARDS_KEY)); } catch (e) {}
         let boardStates = {}; // code -> 'online' | 'offline' | '?'
-        let boardLast = {};   // code -> { pixels: string[64], bri, author, ts }
+        let boardLast = {};   // code -> { pixels, frames?, durMs?, bri, author, ts }
+        let boardAnimTimers = [];
         let uniqueUsers = new Set();
         let subscribedCodes = new Set();
         let isConnected = false;
+        let isSendingAnim = false;
+        let allowWorkspaceWithoutBoards = false;
         let editingCode = null;
+
+        function parsePresets(raw) {
+            if (!raw) return [];
+            try {
+                const arr = JSON.parse(raw);
+                if (!Array.isArray(arr)) return [];
+                return arr.reduce((acc, item) => {
+                    if (!item || !Array.isArray(item.frames) || !item.frames.length) return acc;
+                    const validFrames = item.frames
+                        .filter(f => typeof f === 'string' && /^[0-9a-fA-F]{384}$/.test(f))
+                        .slice(0, MAX_FRAMES)
+                        .map(f => f.toUpperCase());
+                    if (!validFrames.length) return acc;
+                    acc.push({
+                        id: String(item.id || generateCode(8)),
+                        name: String(item.name || 'Пресет').trim().slice(0, 24) || 'Пресет',
+                        frames: validFrames,
+                        durMs: Math.max(100, Math.min(5000, Number(item.durMs) || 500)),
+                        bri: Math.max(16, Math.min(255, Number(item.bri) || 128))
+                    });
+                    return acc;
+                }, []);
+            } catch (e) {
+                return [];
+            }
+        }
+
+        let presets = [];
+        try { presets = parsePresets(localStorage.getItem(PRESETS_KEY)); } catch (e) {}
+        function savePresets() {
+            try {
+                localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
 
         // ---------- Статус и список матриц ----------
         const statusEl = document.getElementById('status');
+        const emptyHeroEl = document.getElementById('emptyHero');
+        const workspaceEl = document.getElementById('workspace');
         const boardsStatusEl = document.getElementById('boardsStatus');
         const targetSelectorEl = document.getElementById('targetSelector');
         const statsLineEl = document.getElementById('statsLine');
         const toastEl = document.getElementById('toast');
         let statusTimer = null;
         let toastTimer = null;
+
+        function updateWorkspaceVisibility() {
+            const showHero = boards.length === 0 && !allowWorkspaceWithoutBoards;
+            emptyHeroEl.classList.toggle('visible', showHero);
+            workspaceEl.classList.toggle('hidden', showHero);
+        }
 
         function renderStatsUI() {
             statsLineEl.textContent = isConnected || uniqueUsers.size > 0
@@ -693,29 +962,58 @@
             return `${dd}.${mo} ${hh}:${mm}`;
         }
 
-        function drawPreviewCanvas(canvas, lastData) {
+        function hexStrToArr(hexStr) {
+            const arr = new Array(64);
+            const up = String(hexStr || '').toUpperCase();
+            for (let i = 0; i < 64; i++) arr[i] = up.slice(i * 6, i * 6 + 6) || '000000';
+            return arr;
+        }
+
+        function drawPixelArrToCanvas(canvas, pixelArr, stride = 6) {
             const ctx = canvas.getContext('2d');
+            const total = stride * 8;
             ctx.fillStyle = '#202020';
-            ctx.fillRect(0, 0, 48, 48);
-            const arr = lastData && Array.isArray(lastData.pixels) ? lastData.pixels : null;
+            ctx.fillRect(0, 0, total, total);
+            const cellSize = stride - 1;
             for (let r = 0; r < 8; r++) {
                 for (let c = 0; c < 8; c++) {
-                    const hex = arr ? (arr[r * 8 + c] || '000000') : '0b0b0b';
+                    const hex = pixelArr ? (pixelArr[r * 8 + c] || '000000') : '0b0b0b';
                     ctx.fillStyle = '#' + hex;
-                    ctx.fillRect(c * 6, r * 6, 5, 5);
+                    ctx.fillRect(c * stride, r * stride, cellSize, cellSize);
                 }
             }
         }
 
+        function drawPreviewCanvas(canvas, lastData, frameIdx = 0) {
+            let arr = null;
+            if (lastData) {
+                if (Array.isArray(lastData.frames) && lastData.frames.length > 0) {
+                    arr = lastData.frames[frameIdx % lastData.frames.length];
+                } else if (Array.isArray(lastData.pixels)) {
+                    arr = lastData.pixels;
+                }
+            }
+            drawPixelArrToCanvas(canvas, arr, 6);
+        }
+
         function loadBoardToEditor(b) {
             const last = boardLast[b.code];
-            if (!last || !Array.isArray(last.pixels)) return;
-            const cells = grid.querySelectorAll('.cell');
-            for (let i = 0; i < 64; i++) {
-                const hex = last.pixels[i] || '000000';
-                pixels[i] = hex;
-                if (cells[i]) cells[i].style.backgroundColor = '#' + hex;
+            if (!last || (!Array.isArray(last.pixels) && !Array.isArray(last.frames))) return;
+            stopLocalPreview();
+            if (Array.isArray(last.frames) && last.frames.length > 0) {
+                frames = last.frames.map(f => [...f]);
+                activeFrameIdx = 0;
+                if (last.durMs >= 100 && last.durMs <= 5000) {
+                    animDurMs = last.durMs;
+                    animDurRange.value = animDurMs;
+                    animDurVal.textContent = (animDurMs / 1000).toFixed(1) + ' с';
+                }
+            } else {
+                frames = [[...last.pixels]];
+                activeFrameIdx = 0;
             }
+            applyFrameToGrid(activeFrameIdx);
+            renderFramesUI();
             if (last.bri >= 16 && last.bri <= 255) {
                 config.brightness = last.bri;
                 briRange.value = config.brightness;
@@ -727,13 +1025,16 @@
         }
 
         function renderBoardsUI() {
+            boardAnimTimers.forEach(t => clearInterval(t));
+            boardAnimTimers = [];
             boardsStatusEl.innerHTML = '';
             targetSelectorEl.innerHTML = '';
+            updateWorkspaceVisibility();
 
             if (boards.length === 0) {
                 const hint = document.createElement('span');
                 hint.style.color = '#888';
-                hint.textContent = 'Нет сохранённых матриц';
+                hint.textContent = 'Нет подключённых матриц';
                 boardsStatusEl.appendChild(hint);
             } else {
                 boards.forEach(b => {
@@ -748,7 +1049,15 @@
                     canvas.height = 48;
                     canvas.className = 'board-preview';
                     canvas.title = last ? 'Нажмите, чтобы перенести в редактор' : 'Пока нет данных о рисунке';
-                    drawPreviewCanvas(canvas, last);
+                    drawPreviewCanvas(canvas, last, 0);
+                    if (last && Array.isArray(last.frames) && last.frames.length > 1) {
+                        let fi = 0;
+                        const intervalMs = Math.max(150, Number(last.durMs) || 500);
+                        boardAnimTimers.push(setInterval(() => {
+                            fi = (fi + 1) % last.frames.length;
+                            drawPreviewCanvas(canvas, last, fi);
+                        }, intervalMs));
+                    }
                     if (last) canvas.addEventListener('click', () => loadBoardToEditor(b));
 
                     const info = document.createElement('div');
@@ -767,7 +1076,8 @@
                     meta.className = 'board-meta';
                     if (last) {
                         const when = formatLastTime(last.ts);
-                        meta.textContent = `Изм.: ${last.author}` + (when ? ` • ${when}` : '');
+                        const animTag = (Array.isArray(last.frames) && last.frames.length > 1) ? ` • ${last.frames.length} к.` : '';
+                        meta.textContent = `Изм.: ${last.author}${animTag}` + (when ? ` • ${when}` : '');
                         meta.title = meta.textContent;
                     } else {
                         meta.textContent = 'Рисунок ещё не отправлялся';
@@ -800,7 +1110,7 @@
                     sendBtn.type = 'button';
                     sendBtn.className = 'send-btn';
                     sendBtn.textContent = b.name;
-                    sendBtn.disabled = !isConnected;
+                    sendBtn.disabled = !isConnected || isSendingAnim;
                     sendBtn.addEventListener('click', () => sendData([b]));
                     targetSelectorEl.appendChild(sendBtn);
                 });
@@ -810,7 +1120,7 @@
                     allBtn.type = 'button';
                     allBtn.className = 'send-btn';
                     allBtn.textContent = 'Всем';
-                    allBtn.disabled = !isConnected;
+                    allBtn.disabled = !isConnected || isSendingAnim;
                     allBtn.addEventListener('click', () => sendData(boards));
                     targetSelectorEl.appendChild(allBtn);
                 }
@@ -819,14 +1129,15 @@
             const addBtn = document.createElement('button');
             addBtn.type = 'button';
             addBtn.className = 'secondary';
-            addBtn.textContent = boards.length ? '+ Матрица' : '+ Добавить матрицу';
+            addBtn.textContent = boards.length ? '+ Матрица' : '+ Подключить матрицу';
+            addBtn.disabled = isSendingAnim;
             addBtn.addEventListener('click', () => openAddModal());
             targetSelectorEl.appendChild(addBtn);
         }
 
         function setConnected(connected) {
             isConnected = connected;
-            targetSelectorEl.querySelectorAll('.send-btn').forEach(b => b.disabled = !connected);
+            targetSelectorEl.querySelectorAll('.send-btn').forEach(b => b.disabled = !connected || isSendingAnim);
             if (connected) setStatus('Подключено к брокеру', 'ok');
         }
 
@@ -835,7 +1146,6 @@
         const addModalTitle = document.getElementById('addModalTitle');
         const addName = document.getElementById('addName');
         const addCode = document.getElementById('addCode');
-        const wledTopicHint = document.getElementById('wledTopicHint');
 
         const manageModal = document.getElementById('manageModal');
         const editName = document.getElementById('editName');
@@ -850,15 +1160,10 @@
             if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error');
         }
 
-        function updateTopicHint() {
-            wledTopicHint.textContent = sanitizeCode(addCode.value) || '—';
-        }
-
-        function openAddModal(prefillCode = '', title = 'Добавить матрицу') {
+        function openAddModal(prefillCode = '', title = 'Подключить матрицу') {
             addModalTitle.textContent = title;
             addName.value = '';
             addCode.value = sanitizeCode(prefillCode);
-            updateTopicHint();
             addModal.classList.add('open');
         }
 
@@ -884,10 +1189,20 @@
             });
         });
 
-        addCode.addEventListener('input', updateTopicHint);
+        document.getElementById('heroConnectBtn').addEventListener('click', () => openAddModal());
+        document.getElementById('openCanvasNoBoardBtn').addEventListener('click', () => {
+            allowWorkspaceWithoutBoards = true;
+            updateWorkspaceVisibility();
+        });
+        document.getElementById('jumpAnimBtn').addEventListener('click', () => {
+            document.getElementById('animSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        document.getElementById('jumpPresetsBtn').addEventListener('click', () => {
+            document.getElementById('presetsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
         document.getElementById('genCodeBtn').addEventListener('click', () => {
             addCode.value = generateCode(12);
-            updateTopicHint();
         });
 
         document.getElementById('confirmAddBtn').addEventListener('click', () => {
@@ -970,14 +1285,30 @@
             }
         }
 
-        // ---------- Сетка 8x8 ----------
+        // ---------- Сетка 8x8, раскадровка и пресеты ----------
         const grid = document.getElementById('grid');
         const colorPicker = document.getElementById('colorPicker');
         const eraserBtn = document.getElementById('eraserBtn');
         const briRange = document.getElementById('briRange');
         const briVal = document.getElementById('briVal');
+        const framesStripEl = document.getElementById('framesStrip');
+        const frameCountValEl = document.getElementById('frameCountVal');
+        const navFrameCountEl = document.getElementById('navFrameCount');
+        const previewAnimBtn = document.getElementById('previewAnimBtn');
+        const addFrameBtn = document.getElementById('addFrameBtn');
+        const dupFrameBtn = document.getElementById('dupFrameBtn');
+        const delFrameBtn = document.getElementById('delFrameBtn');
+        const animDurRange = document.getElementById('animDurRange');
+        const animDurVal = document.getElementById('animDurVal');
+        const presetNameInput = document.getElementById('presetNameInput');
+        const presetsListEl = document.getElementById('presetsList');
 
-        const pixels = new Array(64).fill("000000");
+        let frames = [new Array(64).fill("000000")];
+        let activeFrameIdx = 0;
+        let animDurMs = 500;
+        let previewTimer = null;
+        let previewStep = 0;
+        let pixels = frames[0];
         let isDrawing = false;
         let isEraser = false;
 
@@ -987,6 +1318,17 @@
             config.brightness = Number(briRange.value);
             briVal.textContent = config.brightness;
             saveConfig(config);
+        });
+
+        animDurRange.value = animDurMs;
+        animDurVal.textContent = (animDurMs / 1000).toFixed(1) + ' с';
+        animDurRange.addEventListener('input', () => {
+            animDurMs = Number(animDurRange.value);
+            animDurVal.textContent = (animDurMs / 1000).toFixed(1) + ' с';
+            if (previewTimer) {
+                stopLocalPreview();
+                startLocalPreview();
+            }
         });
 
         eraserBtn.addEventListener('click', () => {
@@ -1008,10 +1350,204 @@
             grid.appendChild(cell);
         }
 
+        function renderGridFromArr(arr) {
+            const cells = grid.querySelectorAll('.cell');
+            for (let i = 0; i < 64; i++) {
+                if (cells[i]) cells[i].style.backgroundColor = '#' + (arr[i] || '000000');
+            }
+        }
+
+        function applyFrameToGrid(idx) {
+            activeFrameIdx = Math.max(0, Math.min(idx, frames.length - 1));
+            pixels = frames[activeFrameIdx];
+            renderGridFromArr(pixels);
+        }
+
+        function stopLocalPreview() {
+            if (!previewTimer) return;
+            clearInterval(previewTimer);
+            previewTimer = null;
+            previewAnimBtn.classList.remove('active');
+            previewAnimBtn.textContent = '▶ Просмотр';
+            renderGridFromArr(frames[activeFrameIdx]);
+        }
+
+        function startLocalPreview() {
+            if (frames.length < 2) return;
+            stopLocalPreview();
+            previewStep = 0;
+            previewAnimBtn.classList.add('active');
+            previewAnimBtn.textContent = '■ Стоп';
+            renderGridFromArr(frames[0]);
+            previewTimer = setInterval(() => {
+                previewStep = (previewStep + 1) % frames.length;
+                renderGridFromArr(frames[previewStep]);
+            }, animDurMs);
+        }
+
+        function renderFramesUI() {
+            framesStripEl.innerHTML = '';
+            frameCountValEl.textContent = frames.length;
+            navFrameCountEl.textContent = frames.length;
+            addFrameBtn.disabled = frames.length >= MAX_FRAMES;
+            dupFrameBtn.disabled = frames.length >= MAX_FRAMES;
+            delFrameBtn.disabled = frames.length <= 1;
+            previewAnimBtn.disabled = frames.length <= 1;
+            if (frames.length <= 1 && previewTimer) stopLocalPreview();
+
+            frames.forEach((frameArr, idx) => {
+                const tile = document.createElement('div');
+                tile.className = 'frame-tile' + (idx === activeFrameIdx ? ' active' : '');
+                const cv = document.createElement('canvas');
+                cv.width = 40;
+                cv.height = 40;
+                drawPixelArrToCanvas(cv, frameArr, 5);
+                const num = document.createElement('span');
+                num.className = 'frame-num';
+                num.textContent = String(idx + 1);
+                tile.append(cv, num);
+                tile.addEventListener('click', () => {
+                    stopLocalPreview();
+                    applyFrameToGrid(idx);
+                    renderFramesUI();
+                });
+                framesStripEl.appendChild(tile);
+            });
+        }
+
+        function updateActiveFrameThumbnail() {
+            const tile = framesStripEl.children[activeFrameIdx];
+            if (!tile) return;
+            const cv = tile.querySelector('canvas');
+            if (cv) drawPixelArrToCanvas(cv, pixels, 5);
+        }
+
+        addFrameBtn.addEventListener('click', () => {
+            if (frames.length >= MAX_FRAMES) return;
+            stopLocalPreview();
+            const nextIdx = activeFrameIdx + 1;
+            frames.splice(nextIdx, 0, new Array(64).fill("000000"));
+            applyFrameToGrid(nextIdx);
+            renderFramesUI();
+        });
+
+        dupFrameBtn.addEventListener('click', () => {
+            if (frames.length >= MAX_FRAMES) return;
+            stopLocalPreview();
+            const nextIdx = activeFrameIdx + 1;
+            frames.splice(nextIdx, 0, [...frames[activeFrameIdx]]);
+            applyFrameToGrid(nextIdx);
+            renderFramesUI();
+        });
+
+        delFrameBtn.addEventListener('click', () => {
+            if (frames.length <= 1) return;
+            stopLocalPreview();
+            frames.splice(activeFrameIdx, 1);
+            applyFrameToGrid(Math.min(activeFrameIdx, frames.length - 1));
+            renderFramesUI();
+        });
+
+        previewAnimBtn.addEventListener('click', () => {
+            if (previewTimer) stopLocalPreview();
+            else startLocalPreview();
+        });
+
+        function renderPresetsUI() {
+            presetsListEl.innerHTML = '';
+            if (presets.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'panel-note';
+                empty.style.gridColumn = '1 / -1';
+                empty.textContent = 'Нет сохранённых пресетов — нарисуйте картинку или анимацию и нажмите «Сохранить».';
+                presetsListEl.appendChild(empty);
+                return;
+            }
+            presets.forEach(pr => {
+                const card = document.createElement('div');
+                card.className = 'preset-card';
+
+                const cv = document.createElement('canvas');
+                cv.width = 48;
+                cv.height = 48;
+                drawPixelArrToCanvas(cv, hexStrToArr(pr.frames[0]), 6);
+                card.appendChild(cv);
+
+                if (pr.frames.length > 1) {
+                    const badge = document.createElement('span');
+                    badge.className = 'preset-badge';
+                    badge.textContent = `▶${pr.frames.length}`;
+                    card.appendChild(badge);
+                }
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'preset-del';
+                delBtn.textContent = '×';
+                delBtn.title = 'Удалить пресет';
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    presets = presets.filter(x => x.id !== pr.id);
+                    savePresets();
+                    renderPresetsUI();
+                    showToast('Пресет удалён', 'ok');
+                });
+                card.appendChild(delBtn);
+
+                const nm = document.createElement('div');
+                nm.className = 'preset-name';
+                nm.textContent = pr.name;
+                nm.title = pr.name;
+                card.appendChild(nm);
+
+                card.addEventListener('click', () => {
+                    stopLocalPreview();
+                    frames = pr.frames.map(f => hexStrToArr(f));
+                    activeFrameIdx = 0;
+                    animDurMs = pr.durMs || 500;
+                    animDurRange.value = animDurMs;
+                    animDurVal.textContent = (animDurMs / 1000).toFixed(1) + ' с';
+                    config.brightness = pr.bri || 128;
+                    briRange.value = config.brightness;
+                    briVal.textContent = config.brightness;
+                    saveConfig(config);
+                    applyFrameToGrid(0);
+                    renderFramesUI();
+                    flashStatus(`Загружен пресет «${pr.name}»`, 'ok');
+                    showToast(`Пресет «${pr.name}» загружен`, 'ok');
+                    grid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                });
+
+                presetsListEl.appendChild(card);
+            });
+        }
+
+        document.getElementById('savePresetBtn').addEventListener('click', () => {
+            const name = presetNameInput.value.trim().slice(0, 24) || `Пресет ${presets.length + 1}`;
+            const item = {
+                id: generateCode(8),
+                name,
+                frames: frames.map(f => f.join('')),
+                durMs: animDurMs,
+                bri: Number(config.brightness) || 128
+            };
+            presets.unshift(item);
+            if (!savePresets()) {
+                presets.shift();
+                showToast('Не хватило памяти для сохранения пресета', 'err');
+                return;
+            }
+            presetNameInput.value = '';
+            renderPresetsUI();
+            showToast(`Пресет «${name}» сохранён`, 'ok');
+        });
+
         function paint(cell) {
+            stopLocalPreview();
             const color = isEraser ? '#000000' : colorPicker.value;
             cell.style.backgroundColor = color;
             pixels[Number(cell.dataset.index)] = color.replace('#', '').toUpperCase();
+            updateActiveFrameThumbnail();
         }
 
         function cellAt(x, y) {
@@ -1020,10 +1556,12 @@
         }
 
         function clearGrid() {
+            stopLocalPreview();
             pixels.fill("000000");
             document.querySelectorAll('.cell').forEach(c => {
                 c.style.backgroundColor = '#000';
             });
+            updateActiveFrameThumbnail();
         }
 
         grid.addEventListener('mousedown', (e) => {
@@ -1083,11 +1621,18 @@
             try {
                 const obj = JSON.parse(raw);
                 if (!obj || typeof obj.p !== 'string' || !/^[0-9a-fA-F]{384}$/.test(obj.p)) return null;
-                const arr = new Array(64);
-                const up = obj.p.toUpperCase();
-                for (let i = 0; i < 64; i++) arr[i] = up.slice(i * 6, i * 6 + 6);
+                let parsedFrames = null;
+                if (Array.isArray(obj.frames) && obj.frames.length > 0) {
+                    const cleanFrames = obj.frames
+                        .filter(f => typeof f === 'string' && /^[0-9a-fA-F]{384}$/.test(f))
+                        .slice(0, MAX_FRAMES)
+                        .map(hexStrToArr);
+                    if (cleanFrames.length > 0) parsedFrames = cleanFrames;
+                }
                 return {
-                    pixels: arr,
+                    pixels: hexStrToArr(obj.p),
+                    frames: parsedFrames,
+                    durMs: Math.max(100, Math.min(5000, Number(obj.durMs) || 500)),
                     bri: Number(obj.bri) || 128,
                     author: String(obj.author || '').trim().slice(0, 48) || 'Неизвестно',
                     ts: Number(obj.ts) || 0
@@ -1568,29 +2113,15 @@
         }
 
         // ---------- Отправка на матрицу ----------
-        function sendData(targets) {
-            if (!targets || targets.length === 0) return;
-
-            const forbidden = detectForbiddenArt(pixels);
-            if (forbidden) {
-                showForbiddenWarning(forbidden);
-                return;
-            }
-
-            if (!client || !client.connected) {
-                flashStatus('Нет соединения с брокером', 'err');
-                return;
-            }
-
+        function encodeWledSegI(framePixels) {
             const leds = new Array(64).fill("000000");
             for (let row = 0; row < 8; row++) {
                 for (let col = 0; col < 8; col++) {
                     const flip = FIX_SERPENTINE && row % 2 === 0;
                     const dst = row * 8 + (flip ? 7 - col : col);
-                    leds[dst] = pixels[row * 8 + col];
+                    leds[dst] = framePixels[row * 8 + col];
                 }
             }
-
             const wledI = [0, 64, "000000"];
             let start = 0;
             while (start < 64) {
@@ -1602,67 +2133,157 @@
                 }
                 start = end;
             }
+            return wledI;
+        }
+
+        function publishMqttAsync(topic, payloadStr, opts) {
+            return new Promise((resolve, reject) => {
+                if (!client || !client.connected) {
+                    reject(new Error('Нет соединения с брокером'));
+                    return;
+                }
+                client.publish(topic, payloadStr, opts || { qos: 1 }, (err) => {
+                    if (err) reject(err);
+                    else resolve();
+                });
+            });
+        }
+
+        function waitMs(ms) {
+            return new Promise(r => setTimeout(r, ms));
+        }
+
+        async function sendData(targets) {
+            if (!targets || targets.length === 0 || isSendingAnim) return;
+            stopLocalPreview();
+
+            for (let i = 0; i < frames.length; i++) {
+                const forbidden = detectForbiddenArt(frames[i]);
+                if (forbidden) {
+                    showForbiddenWarning(frames.length > 1 ? `${forbidden} (кадр ${i + 1})` : forbidden);
+                    return;
+                }
+            }
+
+            if (!client || !client.connected) {
+                flashStatus('Нет соединения с брокером', 'err');
+                return;
+            }
 
             const bri = Number(config.brightness) || 128;
-            const payload = JSON.stringify({
-                on: true,
-                bri,
-                seg: [{ i: wledI }]
-            });
-
             const author = getAuthorName();
             const ts = Date.now();
+            const isAnim = frames.length > 1;
             const lastSnap = {
-                pixels: [...pixels],
+                pixels: [...frames[0]],
+                frames: isAnim ? frames.map(f => [...f]) : null,
+                durMs: animDurMs,
                 bri,
                 author,
                 ts
             };
             const lastPayload = JSON.stringify({
-                p: pixels.join(''),
+                p: frames[0].join(''),
+                frames: isAnim ? frames.map(f => f.join('')) : undefined,
+                durMs: isAnim ? animDurMs : undefined,
                 bri,
                 author,
                 ts
             });
 
             const targetLabel = targets.length === 1 ? targets[0].name : `Всем (${targets.length})`;
-            let done = 0;
+            isSendingAnim = true;
+            renderBoardsUI();
+
             let lastErr = null;
             let anyOk = false;
 
-            targets.forEach(b => {
-                client.publish(`${b.code}/api`, payload, { qos: 1 }, (err) => {
-                    done++;
-                    if (err) {
-                        lastErr = err;
-                    } else {
-                        anyOk = true;
-                        client.publish(`${b.code}/last`, lastPayload, { qos: 1, retain: true });
-                        boardLast[b.code] = lastSnap;
-                    }
-                    if (done === targets.length) {
-                        if (anyOk) {
-                            const uid = getUniqueUserKey();
-                            if (!uniqueUsers.has(uid)) {
-                                uniqueUsers.add(uid);
-                                client.publish(`${STATS_TOPIC_PREFIX}/${uid}`, '1', { qos: 1, retain: true });
-                            }
-                            renderStatsUI();
+            try {
+                if (!isAnim) {
+                    const payload = JSON.stringify({
+                        on: true,
+                        bri,
+                        seg: [{ fx: 0, i: encodeWledSegI(frames[0]) }]
+                    });
+                    await Promise.all(targets.map(async (b) => {
+                        try {
+                            await publishMqttAsync(`${b.code}/api`, payload, { qos: 1 });
+                            await publishMqttAsync(`${b.code}/last`, lastPayload, { qos: 1, retain: true });
+                            boardLast[b.code] = lastSnap;
+                            anyOk = true;
+                        } catch (err) {
+                            lastErr = err;
                         }
-                        renderBoardsUI();
-                        if (lastErr) {
-                            flashStatus('Не удалось отправить: ' + lastErr.message, 'err');
-                        } else {
-                            flashStatus('✅ Отправлено: ' + targetLabel, 'ok');
-                            if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-                        }
+                    }));
+                } else {
+                    const psSlots = frames.map((_, i) => 201 + i);
+                    const durTenths = Math.max(1, Math.min(100, Math.round(animDurMs / 100)));
+                    const durArr = frames.map(() => durTenths);
+                    const trArr = frames.map(() => 0);
+
+                    for (let i = 0; i < frames.length; i++) {
+                        setStatus(`Загрузка кадра ${i + 1}/${frames.length}…`);
+                        const framePayload = JSON.stringify({
+                            psave: psSlots[i],
+                            o: true,
+                            on: true,
+                            bri,
+                            seg: [{ fx: 0, i: encodeWledSegI(frames[i]) }]
+                        });
+                        await Promise.all(targets.map(b =>
+                            publishMqttAsync(`${b.code}/api`, framePayload, { qos: 1 }).catch(err => { lastErr = err; })
+                        ));
+                        await waitMs(350);
                     }
-                });
-            });
+
+                    setStatus('Запуск анимации…');
+                    const playlistPayload = JSON.stringify({
+                        on: true,
+                        bri,
+                        playlist: {
+                            ps: psSlots,
+                            dur: durArr,
+                            transition: trArr,
+                            repeat: 0
+                        }
+                    });
+                    await Promise.all(targets.map(async (b) => {
+                        try {
+                            await publishMqttAsync(`${b.code}/api`, playlistPayload, { qos: 1 });
+                            await publishMqttAsync(`${b.code}/last`, lastPayload, { qos: 1, retain: true });
+                            boardLast[b.code] = lastSnap;
+                            anyOk = true;
+                        } catch (err) {
+                            lastErr = err;
+                        }
+                    }));
+                }
+            } finally {
+                isSendingAnim = false;
+            }
+
+            if (anyOk) {
+                const uid = getUniqueUserKey();
+                if (!uniqueUsers.has(uid)) {
+                    uniqueUsers.add(uid);
+                    client.publish(`${STATS_TOPIC_PREFIX}/${uid}`, '1', { qos: 1, retain: true });
+                }
+                renderStatsUI();
+            }
+            renderBoardsUI();
+            if (lastErr && !anyOk) {
+                flashStatus('Не удалось отправить: ' + lastErr.message, 'err');
+            } else {
+                const suffix = isAnim ? ` (анимация ${frames.length} к.)` : '';
+                flashStatus(`✅ Отправлено: ${targetLabel}${suffix}`, 'ok');
+                if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+            }
         }
 
         // ---------- Старт ----------
         populateSettingsForm();
+        renderFramesUI();
+        renderPresetsUI();
         renderBoardsUI();
         connectMqtt();
 
