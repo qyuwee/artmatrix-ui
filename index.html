@@ -1,1665 +1,942 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Pixel Art 8x8 — ArtMatrix</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
-  <style>
-    :root {
-      --bg: var(--tg-theme-bg-color, #0f1117);
-      --card: var(--tg-theme-secondary-bg-color, #181c26);
-      --card-2: #222736;
-      --border: rgba(255, 255, 255, 0.09);
-      --text: var(--tg-theme-text-color, #f1f5f9);
-      --muted: var(--tg-theme-hint-color, #94a3b8);
-      --accent: var(--tg-theme-button-color, #3b82f6);
-      --accent-text: var(--tg-theme-button-text-color, #ffffff);
-      --green: #22c55e;
-      --red: #ef4444;
-      --amber: #f59e0b;
-      --radius: 14px;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-      font-size: 14px;
-      line-height: 1.4;
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
-
-    .app {
-      max-width: 460px;
-      margin: 0 auto;
-      padding: 12px 14px 28px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    /* Header & Broker Status */
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px 12px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
-    }
-
-    .brand-title {
-      font-weight: 700;
-      font-size: 15px;
-      letter-spacing: -0.01em;
-      white-space: nowrap;
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      color: var(--muted);
-      background: rgba(255, 255, 255, 0.05);
-      padding: 4px 9px;
-      border-radius: 999px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 210px;
-    }
-
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      background: var(--muted);
-    }
-
-    .dot.online { background: var(--green); box-shadow: 0 0 8px rgba(34, 197, 94, 0.65); }
-    .dot.connecting { background: var(--amber); }
-    .dot.offline { background: var(--red); }
-    .dot.unknown { background: #64748b; }
-
-    /* Cards */
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 12px;
-    }
-
-    .section-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .section-title {
-      font-size: 12px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-    }
-
-    .head-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    /* Buttons */
-    button {
-      font-family: inherit;
-      cursor: pointer;
-      border: none;
-      outline: none;
-      transition: transform 0.08s ease, opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-    }
-
-    button:active {
-      transform: scale(0.97);
-    }
-
-    .btn-sm {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 5px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .btn-sm:hover {
-      background: rgba(255, 255, 255, 0.13);
-    }
-
-    .btn-sm.accent {
-      background: var(--accent);
-      color: var(--accent-text);
-      border-color: transparent;
-    }
-
-    .btn-primary {
-      width: 100%;
-      background: var(--accent);
-      color: var(--accent-text);
-      border-radius: 12px;
-      padding: 12px 16px;
-      font-size: 15px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-      transform: none;
-    }
-
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 12px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .btn-danger {
-      background: rgba(239, 68, 68, 0.15);
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      border-radius: 10px;
-      padding: 9px 12px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    /* Matrices List */
-    .boards-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .board-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 7px 8px 7px 10px;
-      max-width: 100%;
-      user-select: none;
-    }
-
-    .board-chip.selected {
-      background: rgba(59, 130, 246, 0.18);
-      border-color: rgba(59, 130, 246, 0.75);
-    }
-
-    .board-select-btn {
-      background: transparent;
-      color: var(--text);
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 13px;
-      font-weight: 600;
-      max-width: 170px;
-    }
-
-    .board-name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .board-menu-btn {
-      background: rgba(255, 255, 255, 0.07);
-      color: var(--muted);
-      width: 24px;
-      height: 24px;
-      border-radius: 7px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 13px;
-      flex-shrink: 0;
-    }
-
-    .board-menu-btn:hover {
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.14);
-    }
-
-    .empty-boards {
-      text-align: center;
-      padding: 14px 10px;
-      border: 1px dashed rgba(255, 255, 255, 0.16);
-      border-radius: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      align-items: center;
-    }
-
-    .empty-boards p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 13px;
-      max-width: 310px;
-    }
-
-    .empty-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: center;
-    }
-
-    /* 8x8 Matrix Grid */
-    .grid-wrap {
-      display: flex;
-      justify-content: center;
-      padding: 4px 0;
-    }
-
-    #grid {
-      width: 100%;
-      max-width: 352px;
-      aspect-ratio: 1 / 1;
-      display: grid;
-      grid-template-columns: repeat(8, 1fr);
-      gap: 5px;
-      padding: 8px;
-      background: #090b10;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 16px;
-      touch-action: none;
-      user-select: none;
-    }
-
-    .cell {
-      border-radius: 7px;
-      background: #171b24;
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      cursor: crosshair;
-      transition: transform 0.06s ease;
-    }
-
-    .cell:active {
-      transform: scale(0.92);
-    }
-
-    /* Drawing Toolbar */
-    .palette-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      margin-top: 10px;
-      flex-wrap: wrap;
-    }
-
-    .swatches {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .swatch {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      border: 2px solid rgba(255, 255, 255, 0.14);
-      padding: 0;
-    }
-
-    .swatch.active {
-      border-color: #ffffff;
-      box-shadow: 0 0 0 2px var(--accent);
-    }
-
-    .color-input-wrap {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 3px 8px 3px 4px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    #colorPicker {
-      width: 24px;
-      height: 24px;
-      border: none;
-      padding: 0;
-      background: transparent;
-      cursor: pointer;
-    }
-
-    .tools-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .tool-btn {
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 6px;
-      font-size: 13px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-    }
-
-    .tool-btn.active {
-      background: rgba(59, 130, 246, 0.22);
-      border-color: var(--accent);
-      color: #ffffff;
-    }
-
-    .slider-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 12px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-
-    .slider-row label {
-      font-size: 12px;
-      color: var(--muted);
-      white-space: nowrap;
-      min-width: 72px;
-    }
-
-    .slider-row input[type="range"] {
-      flex: 1;
-      accent-color: var(--accent);
-    }
-
-    .slider-val {
-      font-size: 12px;
-      font-weight: 700;
-      min-width: 34px;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Settings accordion */
-    details.card summary {
-      cursor: pointer;
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--muted);
-      user-select: none;
-    }
-
-    details.card summary::-webkit-details-marker {
-      display: none;
-    }
-
-    details.card[open] summary {
-      margin-bottom: 12px;
-      color: var(--text);
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      margin-bottom: 10px;
-    }
-
-    .form-group label {
-      font-size: 12px;
-      color: var(--muted);
-      font-weight: 500;
-    }
-
-    .form-input, .form-select {
-      width: 100%;
-      background: rgba(0, 0, 0, 0.28);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 11px;
-      font-size: 13px;
-      font-family: inherit;
-      outline: none;
-    }
-
-    .form-input:focus, .form-select:focus {
-      border-color: var(--accent);
-    }
-
-    .form-input.mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      letter-spacing: 0.04em;
-    }
-
-    .input-with-btn {
-      display: flex;
-      gap: 6px;
-    }
-
-    .input-with-btn .form-input {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .checkbox-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      color: var(--text);
-      margin: 8px 0 12px;
-      cursor: pointer;
-    }
-
-    .checkbox-row input {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--accent);
-    }
-
-    .hint-box {
-      background: rgba(59, 130, 246, 0.1);
-      border: 1px solid rgba(59, 130, 246, 0.28);
-      border-radius: 10px;
-      padding: 9px 10px;
-      font-size: 12px;
-      color: #cbd5e1;
-      margin-bottom: 10px;
-    }
-
-    .hint-box code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      background: rgba(0, 0, 0, 0.35);
-      padding: 1px 5px;
-      border-radius: 5px;
-      color: #93c5fd;
-      word-break: break-all;
-    }
-
-    /* Modals */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.68);
-      backdrop-filter: blur(4px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 100;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal {
-      width: 100%;
-      max-width: 400px;
-      background: var(--card);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 16px;
-      padding: 16px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-    }
-
-    .modal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 12px;
-    }
-
-    .modal-title {
-      font-size: 16px;
-      font-weight: 700;
-      margin: 0;
-    }
-
-    .modal-close {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--muted);
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      font-size: 16px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .modal-actions {
-      display: flex;
-      gap: 8px;
-      justify-content: flex-end;
-      margin-top: 14px;
-      flex-wrap: wrap;
-    }
-
-    .share-box {
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-      color: #93c5fd;
-      word-break: break-all;
-      margin-bottom: 8px;
-    }
-
-    .action-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    /* Toast */
-    #toast {
-      position: fixed;
-      left: 50%;
-      bottom: 18px;
-      transform: translateX(-50%) translateY(20px);
-      background: #1e293b;
-      color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      padding: 9px 14px;
-      border-radius: 11px;
-      font-size: 13px;
-      font-weight: 600;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      z-index: 200;
-      max-width: calc(100vw - 32px);
-      text-align: center;
-    }
-
-    #toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    .storage-badge {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 8px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Pixel Art 8x8</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background: #181818;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            padding: 14px;
+        }
+        h2 { margin: 0 0 6px 0; }
+        #status {
+            font-size: 13px;
+            margin-bottom: 6px;
+            min-height: 18px;
+            color: #aaa;
+            text-align: center;
+        }
+        #status.ok { color: #4cd964; }
+        #status.err { color: #ff6b6b; }
+        .boards-status {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+            font-size: 12px;
+            color: #bbb;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 340px;
+        }
+        .board-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #242424;
+            color: #ddd;
+            padding: 4px 10px;
+            border-radius: 12px;
+            border: 1px solid #333;
+            font-size: 12px;
+            font-weight: normal;
+            cursor: pointer;
+        }
+        .board-pill:hover { border-color: #555; }
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #666;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .dot.online { background: #4cd964; box-shadow: 0 0 6px #4cd964; }
+        .dot.offline { background: #ff6b6b; }
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(8, 36px);
+            grid-template-rows: repeat(8, 36px);
+            gap: 2px;
+            background: #333;
+            padding: 4px;
+            border-radius: 8px;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .cell {
+            width: 36px;
+            height: 36px;
+            background: #000;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 1px solid #222;
+        }
+        .controls {
+            margin-top: 14px;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        input[type="color"] {
+            border: none;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            cursor: pointer;
+            background: none;
+            padding: 0;
+        }
+        .bri-row {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #ccc;
+        }
+        .bri-row input[type="range"] { width: 150px; }
+        button {
+            background: #2ea6ff;
+            border: none;
+            color: white;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        button:disabled { background: #555; cursor: not-allowed; }
+        button.danger { background: #ff4b4b; }
+        button.secondary { background: #3a3a3a; }
+        button.secondary.active { background: #ff9f1c; color: #111; }
+        .target-selector {
+            margin-top: 14px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 340px;
+        }
+        details.settings {
+            margin-top: 18px;
+            width: 100%;
+            max-width: 320px;
+            background: #222;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+        details.settings summary {
+            cursor: pointer;
+            color: #bbb;
+            font-weight: bold;
+            outline: none;
+        }
+        .settings-form {
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .settings-form label, .modal label {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            color: #ccc;
+            font-size: 12px;
+        }
+        .settings-form input, .settings-form select, .modal input {
+            background: #141414;
+            border: 1px solid #444;
+            color: #fff;
+            border-radius: 6px;
+            padding: 7px 8px;
+            font-size: 13px;
+            width: 100%;
+        }
+        .settings-actions, .modal-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .settings-actions button, .modal-actions button {
+            flex: 1;
+            padding: 8px 10px;
+            font-size: 13px;
+        }
+        .modal-bg {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 50;
+        }
+        .modal-bg.open { display: flex; }
+        .modal {
+            width: 100%;
+            max-width: 330px;
+            background: #222;
+            border: 1px solid #383838;
+            border-radius: 10px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .modal h3 { margin: 0; font-size: 16px; }
+        .row-inline { display: flex; gap: 6px; }
+        .row-inline input { flex: 1; font-family: monospace; }
+        .row-inline button { padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+        .hint {
+            font-size: 11px;
+            color: #aaa;
+            background: #181818;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 7px 8px;
+            line-height: 1.4;
+        }
+        .hint code, .code-box {
+            font-family: monospace;
+            color: #6ec1ff;
+            word-break: break-all;
+        }
+        .code-box {
+            background: #141414;
+            border: 1px solid #333;
+            border-radius: 6px;
+            padding: 7px 8px;
+            font-size: 12px;
+        }
+    </style>
 </head>
 <body>
-  <div class="app">
-    <!-- Top bar -->
-    <div class="topbar">
-      <div class="brand">
-        <span class="brand-title">Pixel Art 8×8</span>
-      </div>
-      <div class="status-pill" id="statusPill" title="Статус подключения к MQTT-брокеру">
-        <span class="dot connecting" id="statusDot"></span>
-        <span id="status">Подключение...</span>
-      </div>
+
+    <h2>Pixel Art 8x8</h2>
+    <div id="status">Подключение к брокеру…</div>
+    <div class="boards-status" id="boardsStatus"></div>
+
+    <div id="grid"></div>
+
+    <div class="controls">
+        <label style="display:inline-flex;align-items:center;gap:6px;">Цвет: <input type="color" id="colorPicker" value="#ff0000"></label>
+        <button class="secondary" id="eraserBtn" type="button">Ластик</button>
+        <button class="danger" id="clearBtn" type="button">Очистить</button>
     </div>
 
-    <!-- Saved Matrices -->
-    <div class="card">
-      <div class="section-head">
-        <span class="section-title">Мои матрицы</span>
-        <div class="head-actions">
-          <button type="button" class="btn-sm" id="selectAllBtn" style="display:none;">Выбрать все</button>
-          <button type="button" class="btn-sm accent" id="openAddModalBtn">+ Добавить</button>
-        </div>
-      </div>
-
-      <div id="boardsContainer"></div>
-
-      <div class="storage-badge">
-        <span id="selectedSummary">Не выбрано ни одной матрицы</span>
-        <span id="storageInfo"></span>
-      </div>
+    <div class="bri-row">
+        <label for="briRange">Яркость:</label>
+        <input type="range" id="briRange" min="16" max="255" value="128">
+        <span id="briVal">128</span>
     </div>
 
-    <!-- 8x8 Canvas & Tools -->
-    <div class="card">
-      <div class="grid-wrap">
-        <div id="grid" aria-label="Сетка 8 на 8 пикселей"></div>
-      </div>
+    <div class="target-selector" id="targetSelector"></div>
 
-      <div class="palette-row">
-        <div class="swatches" id="swatches"></div>
-        <label class="color-input-wrap" title="Произвольный цвет">
-          <input type="color" id="colorPicker" value="#ff2e63" />
-          <span>Цвет</span>
-        </label>
-      </div>
-
-      <div class="tools-row">
-        <button type="button" class="tool-btn active" id="brushBtn">Кисть</button>
-        <button type="button" class="tool-btn" id="eraserBtn">Ластик</button>
-        <button type="button" class="tool-btn" id="clearBtn">Очистить</button>
-      </div>
-
-      <div class="slider-row">
-        <label for="briRange">Яркость</label>
-        <input type="range" id="briRange" min="16" max="255" value="128" />
-        <span class="slider-val" id="briVal">128</span>
-      </div>
-    </div>
-
-    <!-- Send Button -->
-    <button type="button" class="btn-primary" id="sendBtn" disabled>
-      Отправить на матрицу
-    </button>
-
-    <!-- Broker Settings -->
-    <details class="card" id="settingsBox">
-      <summary>
-        <span>Настройки MQTT-брокера и матрицы</span>
-        <span>▾</span>
-      </summary>
-
-      <div class="form-group">
-        <label for="cfgPreset">Пресет брокера</label>
-        <select class="form-select" id="cfgPreset">
-          <option value="wss://test.mosquitto.org:8081/mqtt">Mosquitto (по умолчанию)</option>
-          <option value="wss://srv2.clusterfly.ru:9994/">Clusterfly (РФ)</option>
-          <option value="wss://broker.connectmq.com:8084/mqtt">ConnectMQ</option>
-          <option value="wss://broker.hivemq.com:8884/mqtt">HiveMQ</option>
-          <option value="wss://broker.emqx.io:8084/mqtt">EMQX</option>
-          <option value="custom">Свой URL...</option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label for="cfgBroker">URL брокера (WSS)</label>
-        <input type="text" class="form-input mono" id="cfgBroker" placeholder="wss://test.mosquitto.org:8081/mqtt" />
-      </div>
-
-      <div class="form-group">
-        <label for="cfgUser">Логин (если требуется)</label>
-        <input type="text" class="form-input" id="cfgUser" autocomplete="off" />
-      </div>
-
-      <div class="form-group">
-        <label for="cfgPass">Пароль (если требуется)</label>
-        <input type="password" class="form-input" id="cfgPass" autocomplete="off" />
-      </div>
-
-      <label class="checkbox-row">
-        <input type="checkbox" id="cfgSerpentine" checked />
-        <span>Компенсировать «змейку» (выкл. Serpentine в WLED)</span>
-      </label>
-
-      <button type="button" class="btn-primary" id="saveCfgBtn">Сохранить и переподключиться</button>
-    </details>
-  </div>
-
-  <!-- Add / New Board Modal -->
-  <div class="modal-backdrop" id="addModal">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="addModalTitle">
-      <div class="modal-head">
-        <h3 class="modal-title" id="addModalTitle">Добавить матрицу</h3>
-        <button type="button" class="modal-close" data-close-modal="addModal" aria-label="Закрыть">✕</button>
-      </div>
-
-      <div class="form-group">
-        <label for="boardNameInput">Название (как отображать у тебя)</label>
-        <input type="text" class="form-input" id="boardNameInput" maxlength="28" placeholder="Например: Моя матрица или Родители" />
-      </div>
-
-      <div class="form-group">
-        <label for="boardCodeInput">Секретный код матрицы (10–12 символов)</label>
-        <div class="input-with-btn">
-          <input type="text" class="form-input mono" id="boardCodeInput" maxlength="32" placeholder="aj1n591nsd0x" autocomplete="off" spellcheck="false" />
-          <button type="button" class="btn-sm" id="genCodeBtn" title="Сгенерировать новый код для платы">Сгенерировать</button>
-        </div>
-      </div>
-
-      <div class="hint-box" id="wledHintBox">
-        В настройках WLED на плате (<b>Config → Sync Interfaces → MQTT → Device Topic</b>) укажи этот же код: <code id="wledTopicPreview">—</code>
-      </div>
-
-      <div class="modal-actions">
-        <button type="button" class="btn-secondary" data-close-modal="addModal">Отмена</button>
-        <button type="button" class="btn-sm accent" style="padding: 9px 14px; font-size: 13px;" id="confirmAddBoardBtn">Сохранить матрицу</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Manage / Share Board Modal -->
-  <div class="modal-backdrop" id="manageModal">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="manageModalTitle">
-      <div class="modal-head">
-        <h3 class="modal-title" id="manageModalTitle">Управление матрицей</h3>
-        <button type="button" class="modal-close" data-close-modal="manageModal" aria-label="Закрыть">✕</button>
-      </div>
-
-      <div class="form-group">
-        <label for="editBoardNameInput">Название</label>
-        <div class="input-with-btn">
-          <input type="text" class="form-input" id="editBoardNameInput" maxlength="28" />
-          <button type="button" class="btn-sm accent" id="saveBoardNameBtn">Ок</button>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>Секретный код (Device Topic в WLED)</label>
-        <div class="share-box" id="manageCodeText"></div>
-        <button type="button" class="btn-secondary" id="copyCodeBtn">Скопировать код</button>
-      </div>
-
-      <div class="form-group" style="margin-top: 10px;">
-        <label>Инвайт-ссылка для Telegram-бота</label>
-        <div class="share-box" id="manageInviteLink"></div>
-        <div class="action-stack">
-          <button type="button" class="btn-sm accent" style="padding: 9px 12px; justify-content: center; font-size: 13px;" id="copyInviteBtn">Скопировать инвайт-ссылку</button>
-          <button type="button" class="btn-secondary" id="shareTgBtn">Отправить в Telegram</button>
-        </div>
-      </div>
-
-      <div class="modal-actions" style="justify-content: space-between;">
-        <button type="button" class="btn-danger" id="deleteBoardBtn">Удалить из списка</button>
-        <button type="button" class="btn-secondary" data-close-modal="manageModal">Готово</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="toast" role="status" aria-live="polite"></div>
-
-  <script>
-    (() => {
-      const BOT_USERNAME = 'matrixartbot';
-      const STORAGE_BOARDS_KEY = 'artmatrix_boards_v3';
-      const STORAGE_CFG_KEY = 'artmatrix_cfg_v3';
-      const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
-      const CODE_LEN = 12;
-
-      const DEFAULTS = {
-        brokerUrl: 'wss://test.mosquitto.org:8081/mqtt',
-        username: '',
-        password: '',
-        fixSerpentine: true
-      };
-
-      const PRESET_URLS = [
-        'wss://test.mosquitto.org:8081/mqtt',
-        'wss://srv2.clusterfly.ru:9994/',
-        'wss://broker.connectmq.com:8084/mqtt',
-        'wss://broker.hivemq.com:8884/mqtt',
-        'wss://broker.emqx.io:8084/mqtt'
-      ];
-
-      const SWATCH_COLORS = [
-        '#ff2e63', '#ff7a00', '#ffd60a', '#22c55e',
-        '#06b6d4', '#3b82f6', '#a855f7', '#ffffff'
-      ];
-
-      // Telegram WebApp init
-      const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-      if (tg) {
-        try {
-          tg.ready();
-          tg.expand();
-        } catch (e) {}
-      }
-
-      const hasCloudStorage = Boolean(
-        tg && tg.CloudStorage && typeof tg.CloudStorage.getItem === 'function' && typeof tg.CloudStorage.setItem === 'function'
-      );
-
-      // App State
-      let cfg = { ...DEFAULTS };
-      let boards = []; // [{ id, name, code }]
-      let selectedIds = new Set();
-      let boardStatuses = {}; // code -> 'online' | 'offline' | 'unknown'
-      let pixels = new Array(64).fill('#000000');
-      let currentColor = '#ff2e63';
-      let isEraser = false;
-      let isDrawing = false;
-      let client = null;
-      let subscribedCodes = new Set();
-      let managingBoardId = null;
-      let toastTimer = null;
-
-      // DOM elements
-      const gridEl = document.getElementById('grid');
-      const swatchesEl = document.getElementById('swatches');
-      const colorPicker = document.getElementById('colorPicker');
-      const brushBtn = document.getElementById('brushBtn');
-      const eraserBtn = document.getElementById('eraserBtn');
-      const clearBtn = document.getElementById('clearBtn');
-      const briRange = document.getElementById('briRange');
-      const briVal = document.getElementById('briVal');
-      const sendBtn = document.getElementById('sendBtn');
-      const statusEl = document.getElementById('status');
-      const statusDot = document.getElementById('statusDot');
-      const boardsContainer = document.getElementById('boardsContainer');
-      const selectAllBtn = document.getElementById('selectAllBtn');
-      const openAddModalBtn = document.getElementById('openAddModalBtn');
-      const selectedSummary = document.getElementById('selectedSummary');
-      const storageInfo = document.getElementById('storageInfo');
-      const toastEl = document.getElementById('toast');
-
-      // Settings DOM
-      const cfgPreset = document.getElementById('cfgPreset');
-      const cfgBroker = document.getElementById('cfgBroker');
-      const cfgUser = document.getElementById('cfgUser');
-      const cfgPass = document.getElementById('cfgPass');
-      const cfgSerpentine = document.getElementById('cfgSerpentine');
-      const saveCfgBtn = document.getElementById('saveCfgBtn');
-
-      // Add Modal DOM
-      const addModal = document.getElementById('addModal');
-      const addModalTitle = document.getElementById('addModalTitle');
-      const boardNameInput = document.getElementById('boardNameInput');
-      const boardCodeInput = document.getElementById('boardCodeInput');
-      const genCodeBtn = document.getElementById('genCodeBtn');
-      const wledTopicPreview = document.getElementById('wledTopicPreview');
-      const confirmAddBoardBtn = document.getElementById('confirmAddBoardBtn');
-
-      // Manage Modal DOM
-      const manageModal = document.getElementById('manageModal');
-      const editBoardNameInput = document.getElementById('editBoardNameInput');
-      const saveBoardNameBtn = document.getElementById('saveBoardNameBtn');
-      const manageCodeText = document.getElementById('manageCodeText');
-      const copyCodeBtn = document.getElementById('copyCodeBtn');
-      const manageInviteLink = document.getElementById('manageInviteLink');
-      const copyInviteBtn = document.getElementById('copyInviteBtn');
-      const shareTgBtn = document.getElementById('shareTgBtn');
-      const deleteBoardBtn = document.getElementById('deleteBoardBtn');
-
-      // Helpers
-      function showToast(msg) {
-        toastEl.textContent = msg;
-        toastEl.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
-      }
-
-      function haptic(type) {
-        if (!tg || !tg.HapticFeedback) return;
-        try {
-          if (type === 'light') tg.HapticFeedback.impactOccurred('light');
-          else tg.HapticFeedback.notificationOccurred(type);
-        } catch (e) {}
-      }
-
-      function safeLocalGet(key) {
-        try {
-          return localStorage.getItem(key);
-        } catch (e) {
-          return null;
-        }
-      }
-
-      function safeLocalSet(key, val) {
-        try {
-          localStorage.setItem(key, val);
-        } catch (e) {}
-      }
-
-      function generateSecretCode(len = CODE_LEN) {
-        const bytes = new Uint8Array(len);
-        if (window.crypto && window.crypto.getRandomValues) {
-          window.crypto.getRandomValues(bytes);
-        } else {
-          for (let i = 0; i < len; i++) bytes[i] = Math.floor(Math.random() * 256);
-        }
-        let out = '';
-        for (let i = 0; i < len; i++) {
-          out += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
-        }
-        return out;
-      }
-
-      function sanitizeCode(raw) {
-        return String(raw || '').trim().replace(/^\/+|\/+$/g, '').replace(/[^a-zA-Z0-9_-]/g, '');
-      }
-
-      function buildInviteLink(code) {
-        return `https://t.me/${BOT_USERNAME}?startapp=m_${code}`;
-      }
-
-      async function copyText(text) {
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(text);
-            return true;
-          }
-        } catch (e) {}
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.focus();
-          ta.select();
-          const ok = document.execCommand('copy');
-          document.body.removeChild(ta);
-          return ok;
-        } catch (e) {
-          return false;
-        }
-      }
-
-      function openModal(el) {
-        el.classList.add('open');
-      }
-
-      function closeModal(el) {
-        el.classList.remove('open');
-      }
-
-      // Persistence (CloudStorage + localStorage)
-      function serializeBoardsState() {
-        return JSON.stringify({
-          boards,
-          selected: Array.from(selectedIds)
-        });
-      }
-
-      function saveBoardsState() {
-        const payload = serializeBoardsState();
-        safeLocalSet(STORAGE_BOARDS_KEY, payload);
-        if (hasCloudStorage) {
-          try {
-            tg.CloudStorage.setItem(STORAGE_BOARDS_KEY, payload, () => {});
-          } catch (e) {}
-        }
-      }
-
-      function applyLoadedBoards(rawJson) {
-        if (!rawJson) return false;
-        try {
-          const parsed = JSON.parse(rawJson);
-          const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.boards) ? parsed.boards : []);
-          const clean = [];
-          const seenCodes = new Set();
-          for (const item of list) {
-            const code = sanitizeCode(item && item.code);
-            if (!code || code.length < 4 || seenCodes.has(code)) continue;
-            seenCodes.add(code);
-            clean.push({
-              id: String(item.id || code),
-              name: String(item.name || code).trim().slice(0, 28) || code,
-              code
-            });
-          }
-          boards = clean;
-          const savedSel = Array.isArray(parsed.selected) ? parsed.selected : [];
-          selectedIds = new Set(savedSel.filter(id => boards.some(b => b.id === id)));
-          if (selectedIds.size === 0 && boards.length > 0) {
-            selectedIds.add(boards[0].id);
-          }
-          return true;
-        } catch (e) {
-          return false;
-        }
-      }
-
-      function loadConfig() {
-        const raw = safeLocalGet(STORAGE_CFG_KEY);
-        if (raw) {
-          try {
-            const parsed = JSON.parse(raw);
-            cfg = { ...DEFAULTS, ...parsed };
-          } catch (e) {}
-        }
-        if (PRESET_URLS.includes(cfg.brokerUrl)) {
-          cfgPreset.value = cfg.brokerUrl;
-        } else {
-          cfgPreset.value = 'custom';
-        }
-        cfgBroker.value = cfg.brokerUrl;
-        cfgUser.value = cfg.username || '';
-        cfgPass.value = cfg.password || '';
-        cfgSerpentine.checked = cfg.fixSerpentine !== false;
-      }
-
-      function saveConfig() {
-        cfg = {
-          brokerUrl: cfgBroker.value.trim() || DEFAULTS.brokerUrl,
-          username: cfgUser.value.trim(),
-          password: cfgPass.value,
-          fixSerpentine: cfgSerpentine.checked
-        };
-        safeLocalSet(STORAGE_CFG_KEY, JSON.stringify(cfg));
-      }
-
-      // Render Boards UI
-      function renderBoards() {
-        storageInfo.textContent = hasCloudStorage ? 'Облако Telegram' : 'Локально в браузере';
-
-        if (boards.length === 0) {
-          selectAllBtn.style.display = 'none';
-          boardsContainer.innerHTML = `
-            <div class="empty-boards">
-              <p>Добавь матрицу по секретному коду или создай новый код для настройки платы WLED.</p>
-              <div class="empty-actions">
-                <button type="button" class="btn-sm accent" id="emptyAddBtn">Ввести код</button>
-                <button type="button" class="btn-sm" id="emptyGenBtn">Создать код для платы</button>
-              </div>
+    <details class="settings" id="settingsBox">
+        <summary>⚙️ Настройки брокера</summary>
+        <div class="settings-form">
+            <label>
+                Пресет брокера:
+                <select id="cfgPreset">
+                    <option value="wss://test.mosquitto.org:8081/mqtt">test.mosquitto.org (без регистрации)</option>
+                    <option value="wss://srv2.clusterfly.ru:9994/">srv2.clusterfly.ru (РФ, с паролем)</option>
+                    <option value="wss://broker.connectmq.com:8084/mqtt">broker.connectmq.com (Турция)</option>
+                    <option value="wss://broker.hivemq.com:8884/mqtt">broker.hivemq.com</option>
+                    <option value="wss://broker.emqx.io:8084/mqtt">broker.emqx.io</option>
+                    <option value="custom">Свой URL…</option>
+                </select>
+            </label>
+            <label>
+                Broker WSS URL:
+                <input type="text" id="cfgBroker" placeholder="wss://test.mosquitto.org:8081/mqtt">
+            </label>
+            <label>
+                Username (если нужен):
+                <input type="text" id="cfgUser" autocomplete="off">
+            </label>
+            <label>
+                Password (если нужен):
+                <input type="password" id="cfgPass" autocomplete="off">
+            </label>
+            <div class="settings-actions">
+                <button type="button" id="saveCfgBtn">Сохранить</button>
+                <button type="button" class="secondary" id="resetCfgBtn">Сброс</button>
             </div>
-          `;
-          document.getElementById('emptyAddBtn').addEventListener('click', () => openAddModal(false));
-          document.getElementById('emptyGenBtn').addEventListener('click', () => openAddModal(true));
-        } else {
-          selectAllBtn.style.display = boards.length > 1 ? 'inline-flex' : 'none';
-          const allSelected = selectedIds.size === boards.length;
-          selectAllBtn.textContent = allSelected ? 'Снять все' : 'Выбрать все';
+        </div>
+    </details>
 
-          boardsContainer.innerHTML = '';
-          const listEl = document.createElement('div');
-          listEl.className = 'boards-list';
+    <!-- Модалка добавления матрицы -->
+    <div class="modal-bg" id="addModal">
+        <div class="modal">
+            <h3 id="addModalTitle">Добавить матрицу</h3>
+            <label>
+                Название:
+                <input type="text" id="addName" maxlength="24" placeholder="Например: Моя или Родители">
+            </label>
+            <label>
+                Секретный код матрицы (10–12 символов):
+                <div class="row-inline">
+                    <input type="text" id="addCode" maxlength="32" placeholder="aj1n591nsd0" autocomplete="off" spellcheck="false">
+                    <button type="button" class="secondary" id="genCodeBtn">Новый</button>
+                </div>
+            </label>
+            <div class="hint">
+                В WLED (Config → Sync Interfaces → MQTT → <b>Device Topic</b>) укажи этот же код: <code id="wledTopicHint">—</code>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="secondary" data-close="addModal">Отмена</button>
+                <button type="button" id="confirmAddBtn">Сохранить</button>
+            </div>
+        </div>
+    </div>
 
-          boards.forEach(board => {
-            const isSel = selectedIds.has(board.id);
-            const st = boardStatuses[board.code] || 'unknown';
+    <!-- Модалка управления и инвайт-ссылки -->
+    <div class="modal-bg" id="manageModal">
+        <div class="modal">
+            <h3>Настройки матрицы</h3>
+            <label>
+                Название:
+                <div class="row-inline">
+                    <input type="text" id="editName" maxlength="24">
+                    <button type="button" id="saveNameBtn">Ок</button>
+                </div>
+            </label>
+            <label>
+                Код (Device Topic в WLED):
+                <div class="code-box" id="manageCode"></div>
+            </label>
+            <label>
+                Инвайт-ссылка для Telegram:
+                <div class="code-box" id="manageInvite"></div>
+            </label>
+            <div class="modal-actions">
+                <button type="button" id="copyInviteBtn">Копировать ссылку</button>
+                <button type="button" class="secondary" id="shareInviteBtn">Поделиться</button>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="secondary" id="copyCodeBtn">Копировать код</button>
+                <button type="button" class="danger" id="deleteBoardBtn">Удалить</button>
+            </div>
+            <button type="button" class="secondary" data-close="manageModal">Закрыть</button>
+        </div>
+    </div>
 
-            const chip = document.createElement('div');
-            chip.className = 'board-chip' + (isSel ? ' selected' : '');
+    <script>
+        // ---------- Настройки по умолчанию ----------
+        const BOT_USERNAME = "matrixartbot";
+        const DEFAULTS = {
+            brokerUrl: "wss://test.mosquitto.org:8081/mqtt",
+            username: "",
+            password: "",
+            brightness: 128
+        };
 
-            const selBtn = document.createElement('button');
-            selBtn.type = 'button';
-            selBtn.className = 'board-select-btn';
-            selBtn.title = `Код: ${board.code} (${st})`;
+        // true  — «змейка» исправляется здесь, в коде страницы
+        //         (в WLED Serpentine при этом должен быть ВЫКЛЮЧЕН)
+        // false — если «змейка» настроена в WLED (2D Matrix + Serpentine)
+        const FIX_SERPENTINE = true;
+        const STORAGE_KEY = "artmatrix_cfg_v3";
+        const BOARDS_KEY = "artmatrix_boards_v1";
+        const CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
 
-            const dot = document.createElement('span');
-            dot.className = 'dot ' + (st === 'online' ? 'online' : (st === 'offline' ? 'offline' : 'unknown'));
+        // ---------- Telegram ----------
+        const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+        }
+        const hasCloud = Boolean(tg && tg.CloudStorage && tg.CloudStorage.getItem && tg.CloudStorage.setItem);
 
-            const nameSpan = document.createElement('span');
-            nameSpan.className = 'board-name';
-            nameSpan.textContent = board.name;
+        function loadConfig() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+            } catch (e) {}
+            return { ...DEFAULTS };
+        }
 
-            selBtn.appendChild(dot);
-            selBtn.appendChild(nameSpan);
-            selBtn.addEventListener('click', () => {
-              if (selectedIds.has(board.id)) selectedIds.delete(board.id);
-              else selectedIds.add(board.id);
-              haptic('light');
-              saveBoardsState();
-              renderBoards();
+        function saveConfig(cfg) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch (e) {}
+        }
+
+        function sanitizeCode(raw) {
+            return String(raw || '').trim().replace(/^\/+|\/+$/g, '').replace(/[^a-zA-Z0-9_-]/g, '');
+        }
+
+        function generateCode(len = 12) {
+            const bytes = new Uint8Array(len);
+            if (window.crypto && window.crypto.getRandomValues) {
+                window.crypto.getRandomValues(bytes);
+            } else {
+                for (let i = 0; i < len; i++) bytes[i] = Math.floor(Math.random() * 256);
+            }
+            let out = '';
+            for (let i = 0; i < len; i++) out += CODE_CHARS[bytes[i] % CODE_CHARS.length];
+            return out;
+        }
+
+        function parseBoards(raw) {
+            if (!raw) return [];
+            try {
+                const arr = JSON.parse(raw);
+                if (!Array.isArray(arr)) return [];
+                const seen = new Set();
+                return arr.reduce((acc, item) => {
+                    const code = sanitizeCode(item && item.code);
+                    if (code.length >= 6 && !seen.has(code.toLowerCase())) {
+                        seen.add(code.toLowerCase());
+                        acc.push({ code, name: String(item.name || code).trim().slice(0, 24) || code });
+                    }
+                    return acc;
+                }, []);
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveBoards() {
+            const raw = JSON.stringify(boards);
+            try { localStorage.setItem(BOARDS_KEY, raw); } catch (e) {}
+            if (hasCloud) {
+                try { tg.CloudStorage.setItem(BOARDS_KEY, raw, () => {}); } catch (e) {}
+            }
+        }
+
+        async function copyText(text) {
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                }
+            } catch (e) {}
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return ok;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        let config = loadConfig();
+        let boards = [];
+        try { boards = parseBoards(localStorage.getItem(BOARDS_KEY)); } catch (e) {}
+        let boardStates = {}; // code -> 'online' | 'offline' | '?'
+        let subscribedCodes = new Set();
+        let isConnected = false;
+        let editingCode = null;
+
+        // ---------- Статус и список матриц ----------
+        const statusEl = document.getElementById('status');
+        const boardsStatusEl = document.getElementById('boardsStatus');
+        const targetSelectorEl = document.getElementById('targetSelector');
+        let statusTimer = null;
+
+        function setStatus(text, cls) {
+            statusEl.textContent = text;
+            statusEl.className = cls || '';
+        }
+
+        function flashStatus(text, cls) {
+            setStatus(text, cls);
+            clearTimeout(statusTimer);
+            statusTimer = setTimeout(() => {
+                if (client && client.connected) setStatus('Подключено к брокеру', 'ok');
+            }, 2500);
+        }
+
+        function renderBoardsUI() {
+            boardsStatusEl.innerHTML = '';
+            targetSelectorEl.innerHTML = '';
+
+            if (boards.length === 0) {
+                const hint = document.createElement('span');
+                hint.style.color = '#888';
+                hint.textContent = 'Нет сохранённых матриц';
+                boardsStatusEl.appendChild(hint);
+            } else {
+                boards.forEach(b => {
+                    const st = boardStates[b.code] || '?';
+                    const pill = document.createElement('button');
+                    pill.type = 'button';
+                    pill.className = 'board-pill';
+                    pill.title = 'Настройки и инвайт-ссылка';
+                    const dot = document.createElement('span');
+                    dot.className = 'dot' + (st === 'online' ? ' online' : st === 'offline' ? ' offline' : '');
+                    const label = document.createElement('span');
+                    label.textContent = `${b.name}: ${st}`;
+                    pill.append(dot, label);
+                    pill.addEventListener('click', () => openManageModal(b.code));
+                    boardsStatusEl.appendChild(pill);
+
+                    const sendBtn = document.createElement('button');
+                    sendBtn.type = 'button';
+                    sendBtn.className = 'send-btn';
+                    sendBtn.textContent = b.name;
+                    sendBtn.disabled = !isConnected;
+                    sendBtn.addEventListener('click', () => sendData([b]));
+                    targetSelectorEl.appendChild(sendBtn);
+                });
+
+                if (boards.length > 1) {
+                    const allBtn = document.createElement('button');
+                    allBtn.type = 'button';
+                    allBtn.className = 'send-btn';
+                    allBtn.textContent = 'Всем';
+                    allBtn.disabled = !isConnected;
+                    allBtn.addEventListener('click', () => sendData(boards));
+                    targetSelectorEl.appendChild(allBtn);
+                }
+            }
+
+            const addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.className = 'secondary';
+            addBtn.textContent = boards.length ? '+ Матрица' : '+ Добавить матрицу';
+            addBtn.addEventListener('click', () => openAddModal());
+            targetSelectorEl.appendChild(addBtn);
+        }
+
+        function setConnected(connected) {
+            isConnected = connected;
+            targetSelectorEl.querySelectorAll('.send-btn').forEach(b => b.disabled = !connected);
+            if (connected) setStatus('Подключено к брокеру', 'ok');
+        }
+
+        // ---------- Модалки добавления и управления ----------
+        const addModal = document.getElementById('addModal');
+        const addModalTitle = document.getElementById('addModalTitle');
+        const addName = document.getElementById('addName');
+        const addCode = document.getElementById('addCode');
+        const wledTopicHint = document.getElementById('wledTopicHint');
+
+        const manageModal = document.getElementById('manageModal');
+        const editName = document.getElementById('editName');
+        const manageCode = document.getElementById('manageCode');
+        const manageInvite = document.getElementById('manageInvite');
+
+        function updateTopicHint() {
+            wledTopicHint.textContent = sanitizeCode(addCode.value) || '—';
+        }
+
+        function openAddModal(prefillCode = '', title = 'Добавить матрицу') {
+            addModalTitle.textContent = title;
+            addName.value = '';
+            addCode.value = sanitizeCode(prefillCode);
+            updateTopicHint();
+            addModal.classList.add('open');
+        }
+
+        function openManageModal(code) {
+            const b = boards.find(x => x.code === code);
+            if (!b) return;
+            editingCode = b.code;
+            editName.value = b.name;
+            manageCode.textContent = b.code;
+            manageInvite.textContent = `https://t.me/${BOT_USERNAME}?startapp=m_${b.code}`;
+            manageModal.classList.add('open');
+        }
+
+        document.querySelectorAll('[data-close]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById(btn.dataset.close).classList.remove('open');
+            });
+        });
+
+        [addModal, manageModal].forEach(m => {
+            m.addEventListener('click', (e) => {
+                if (e.target === m) m.classList.remove('open');
+            });
+        });
+
+        addCode.addEventListener('input', updateTopicHint);
+        document.getElementById('genCodeBtn').addEventListener('click', () => {
+            addCode.value = generateCode(12);
+            updateTopicHint();
+        });
+
+        document.getElementById('confirmAddBtn').addEventListener('click', () => {
+            const code = sanitizeCode(addCode.value);
+            if (code.length < 6) {
+                flashStatus('Код должен быть не короче 6 символов', 'err');
+                return;
+            }
+            const existing = boards.find(b => b.code.toLowerCase() === code.toLowerCase());
+            if (existing) {
+                addModal.classList.remove('open');
+                flashStatus(`Матрица «${existing.name}» уже добавлена`, 'ok');
+                return;
+            }
+            const name = addName.value.trim().slice(0, 24) || `Матрица ${code.slice(0, 4)}`;
+            boards.push({ code, name });
+            saveBoards();
+            syncSubscriptions();
+            renderBoardsUI();
+            addModal.classList.remove('open');
+            flashStatus(`Добавлена матрица «${name}»`, 'ok');
+        });
+
+        document.getElementById('saveNameBtn').addEventListener('click', () => {
+            const b = boards.find(x => x.code === editingCode);
+            const next = editName.value.trim().slice(0, 24);
+            if (!b || !next) return;
+            b.name = next;
+            saveBoards();
+            renderBoardsUI();
+            flashStatus('Название сохранено', 'ok');
+        });
+
+        document.getElementById('copyCodeBtn').addEventListener('click', async () => {
+            const ok = await copyText(manageCode.textContent);
+            flashStatus(ok ? 'Код скопирован' : 'Не удалось скопировать', ok ? 'ok' : 'err');
+        });
+
+        document.getElementById('copyInviteBtn').addEventListener('click', async () => {
+            const ok = await copyText(manageInvite.textContent);
+            flashStatus(ok ? 'Инвайт-ссылка скопирована' : 'Не удалось скопировать', ok ? 'ok' : 'err');
+        });
+
+        document.getElementById('shareInviteBtn').addEventListener('click', () => {
+            const b = boards.find(x => x.code === editingCode);
+            if (!b) return;
+            const link = manageInvite.textContent;
+            const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent('Доступ к матрице «' + b.name + '»')}`;
+            if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
+            else window.open(url, '_blank', 'noopener,noreferrer');
+        });
+
+        document.getElementById('deleteBoardBtn').addEventListener('click', () => {
+            boards = boards.filter(x => x.code !== editingCode);
+            delete boardStates[editingCode];
+            saveBoards();
+            syncSubscriptions();
+            renderBoardsUI();
+            manageModal.classList.remove('open');
+            flashStatus('Матрица удалена', 'ok');
+        });
+
+        function checkInvite() {
+            const params = new URLSearchParams(window.location.search);
+            let raw = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param)
+                || params.get('startapp')
+                || (params.get('add') ? 'm_' + params.get('add') : '');
+            if (!raw) return;
+            const code = sanitizeCode(raw.startsWith('m_') ? raw.slice(2) : raw);
+            if (code.length < 6) return;
+            const existing = boards.find(b => b.code.toLowerCase() === code.toLowerCase());
+            if (existing) {
+                flashStatus(`Матрица «${existing.name}» уже в списке`, 'ok');
+            } else {
+                openAddModal(code, 'Приглашение на матрицу');
+            }
+        }
+
+        // ---------- Сетка 8x8 ----------
+        const grid = document.getElementById('grid');
+        const colorPicker = document.getElementById('colorPicker');
+        const eraserBtn = document.getElementById('eraserBtn');
+        const briRange = document.getElementById('briRange');
+        const briVal = document.getElementById('briVal');
+
+        const pixels = new Array(64).fill("000000");
+        let isDrawing = false;
+        let isEraser = false;
+
+        briRange.value = config.brightness;
+        briVal.textContent = config.brightness;
+        briRange.addEventListener('input', () => {
+            config.brightness = Number(briRange.value);
+            briVal.textContent = config.brightness;
+            saveConfig(config);
+        });
+
+        eraserBtn.addEventListener('click', () => {
+            isEraser = !isEraser;
+            eraserBtn.classList.toggle('active', isEraser);
+        });
+
+        colorPicker.addEventListener('input', () => {
+            if (isEraser) {
+                isEraser = false;
+                eraserBtn.classList.remove('active');
+            }
+        });
+
+        for (let i = 0; i < 64; i++) {
+            const cell = document.createElement('div');
+            cell.classList.add('cell');
+            cell.dataset.index = i;
+            grid.appendChild(cell);
+        }
+
+        function paint(cell) {
+            const color = isEraser ? '#000000' : colorPicker.value;
+            cell.style.backgroundColor = color;
+            pixels[Number(cell.dataset.index)] = color.replace('#', '').toUpperCase();
+        }
+
+        function cellAt(x, y) {
+            const el = document.elementFromPoint(x, y);
+            return el && el.classList.contains('cell') ? el : null;
+        }
+
+        function clearGrid() {
+            pixels.fill("000000");
+            document.querySelectorAll('.cell').forEach(c => {
+                c.style.backgroundColor = '#000';
+            });
+        }
+
+        grid.addEventListener('mousedown', (e) => {
+            if (e.target.classList.contains('cell')) {
+                isDrawing = true;
+                paint(e.target);
+            }
+        });
+        grid.addEventListener('mouseover', (e) => {
+            if (isDrawing && e.target.classList.contains('cell')) paint(e.target);
+        });
+        window.addEventListener('mouseup', () => { isDrawing = false; });
+
+        grid.addEventListener('touchstart', (e) => {
+            isDrawing = true;
+            const t = e.touches[0];
+            const cell = cellAt(t.clientX, t.clientY);
+            if (cell) paint(cell);
+            e.preventDefault();
+        }, { passive: false });
+
+        grid.addEventListener('touchmove', (e) => {
+            if (!isDrawing) return;
+            const t = e.touches[0];
+            const cell = cellAt(t.clientX, t.clientY);
+            if (cell) paint(cell);
+            e.preventDefault();
+        }, { passive: false });
+
+        window.addEventListener('touchend', () => { isDrawing = false; });
+        window.addEventListener('touchcancel', () => { isDrawing = false; });
+
+        document.getElementById('clearBtn').addEventListener('click', clearGrid);
+
+        // ---------- MQTT ----------
+        let client = null;
+
+        function syncSubscriptions() {
+            if (!client || !client.connected) return;
+            const desired = new Set(boards.map(b => b.code));
+            for (const code of subscribedCodes) {
+                if (!desired.has(code)) {
+                    client.unsubscribe(`${code}/status`);
+                    subscribedCodes.delete(code);
+                }
+            }
+            for (const code of desired) {
+                if (!subscribedCodes.has(code)) {
+                    client.subscribe(`${code}/status`, { qos: 0 });
+                    subscribedCodes.add(code);
+                }
+            }
+        }
+
+        function connectMqtt() {
+            if (client) {
+                try { client.end(true); } catch (e) {}
+                client = null;
+            }
+            subscribedCodes.clear();
+            boardStates = {};
+            setConnected(false);
+            renderBoardsUI();
+
+            if (typeof mqtt === 'undefined') {
+                setStatus('Не загружена библиотека MQTT', 'err');
+                return;
+            }
+            setStatus('Подключение к брокеру…');
+
+            const opts = {
+                clientId: 'artmatrix_ui_' + Math.random().toString(16).slice(2, 10),
+                keepalive: 25,
+                reconnectPeriod: 2000,
+                connectTimeout: 10000,
+                clean: true
+            };
+            if (config.username) {
+                opts.username = config.username;
+                if (config.password) opts.password = config.password;
+            }
+
+            const currentClient = mqtt.connect(config.brokerUrl, opts);
+            client = currentClient;
+
+            currentClient.on('connect', () => {
+                if (client !== currentClient) return;
+                setConnected(true);
+                syncSubscriptions();
+            });
+            currentClient.on('message', (topic, message) => {
+                if (client !== currentClient) return;
+                if (!topic.endsWith('/status')) return;
+                const code = topic.slice(0, -'/status'.length);
+                boardStates[code] = message.toString().trim();
+                renderBoardsUI();
+            });
+            currentClient.on('reconnect', () => {
+                if (client !== currentClient) return;
+                setConnected(false);
+                setStatus('Переподключение…');
+            });
+            currentClient.on('offline', () => {
+                if (client !== currentClient) return;
+                setConnected(false);
+                setStatus('Нет соединения с брокером', 'err');
+            });
+            currentClient.on('error', (err) => {
+                if (client !== currentClient) return;
+                setConnected(false);
+                setStatus('Ошибка MQTT: ' + (err && err.message ? err.message : err), 'err');
+            });
+        }
+
+        // ---------- UI настроек ----------
+        const cfgPreset = document.getElementById('cfgPreset');
+        const cfgBroker = document.getElementById('cfgBroker');
+        const cfgUser = document.getElementById('cfgUser');
+        const cfgPass = document.getElementById('cfgPass');
+
+        function populateSettingsForm() {
+            cfgBroker.value = config.brokerUrl;
+            cfgUser.value = config.username || '';
+            cfgPass.value = config.password || '';
+            const matching = Array.from(cfgPreset.options).some(o => o.value === config.brokerUrl);
+            cfgPreset.value = matching ? config.brokerUrl : 'custom';
+        }
+
+        cfgPreset.addEventListener('change', () => {
+            if (cfgPreset.value !== 'custom') cfgBroker.value = cfgPreset.value;
+        });
+
+        document.getElementById('saveCfgBtn').addEventListener('click', () => {
+            config.brokerUrl = cfgBroker.value.trim() || DEFAULTS.brokerUrl;
+            config.username = cfgUser.value.trim();
+            config.password = cfgPass.value;
+            saveConfig(config);
+            populateSettingsForm();
+            document.getElementById('settingsBox').open = false;
+            connectMqtt();
+        });
+
+        document.getElementById('resetCfgBtn').addEventListener('click', () => {
+            config = { ...DEFAULTS };
+            saveConfig(config);
+            briRange.value = config.brightness;
+            briVal.textContent = config.brightness;
+            populateSettingsForm();
+            connectMqtt();
+        });
+
+        // ---------- Отправка на матрицу ----------
+        function sendData(targets) {
+            if (!client || !client.connected) {
+                flashStatus('Нет соединения с брокером', 'err');
+                return;
+            }
+            if (!targets || targets.length === 0) return;
+
+            const leds = new Array(64).fill("000000");
+            for (let row = 0; row < 8; row++) {
+                for (let col = 0; col < 8; col++) {
+                    const flip = FIX_SERPENTINE && row % 2 === 0;
+                    const dst = row * 8 + (flip ? 7 - col : col);
+                    leds[dst] = pixels[row * 8 + col];
+                }
+            }
+
+            const wledI = [0, 64, "000000"];
+            let start = 0;
+            while (start < 64) {
+                let end = start + 1;
+                while (end < 64 && leds[end] === leds[start]) end++;
+                if (leds[start] !== "000000") {
+                    if (end - start === 1) wledI.push(start, leds[start]);
+                    else wledI.push(start, end, leds[start]);
+                }
+                start = end;
+            }
+
+            const payload = JSON.stringify({
+                on: true,
+                bri: Number(config.brightness) || 128,
+                seg: [{ i: wledI }]
             });
 
-            const menuBtn = document.createElement('button');
-            menuBtn.type = 'button';
-            menuBtn.className = 'board-menu-btn';
-            menuBtn.title = 'Настройки и инвайт-ссылка';
-            menuBtn.textContent = '⋯';
-            menuBtn.addEventListener('click', () => openManageModal(board.id));
+            const targetLabel = targets.length === 1 ? targets[0].name : `Всем (${targets.length})`;
+            let done = 0;
+            let lastErr = null;
 
-            chip.appendChild(selBtn);
-            chip.appendChild(menuBtn);
-            listEl.appendChild(chip);
-          });
-
-          boardsContainer.appendChild(listEl);
+            targets.forEach(b => {
+                client.publish(`${b.code}/api`, payload, { qos: 1 }, (err) => {
+                    done++;
+                    if (err) lastErr = err;
+                    if (done === targets.length) {
+                        if (lastErr) {
+                            flashStatus('Не удалось отправить: ' + lastErr.message, 'err');
+                        } else {
+                            flashStatus('✅ Отправлено: ' + targetLabel, 'ok');
+                            if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+                        }
+                    }
+                });
+            });
         }
 
-        // Update summary & Send button
-        const count = selectedIds.size;
-        if (count === 0) {
-          selectedSummary.textContent = boards.length ? 'Выбери матрицу для отправки' : 'Нет сохранённых матриц';
-          sendBtn.disabled = true;
-          sendBtn.textContent = 'Выбери матрицу выше';
-        } else if (count === 1) {
-          const target = boards.find(b => selectedIds.has(b.id));
-          selectedSummary.textContent = `Получатель: ${target ? target.name : '1 матрица'}`;
-          sendBtn.disabled = false;
-          sendBtn.textContent = `Отправить на «${target ? target.name : 'матрицу'}»`;
-        } else {
-          selectedSummary.textContent = `Выбрано матриц: ${count}`;
-          sendBtn.disabled = false;
-          sendBtn.textContent = `Отправить на ${count} матрицы`;
-        }
-      }
-
-      // Add Board Modal
-      function updateWledPreview() {
-        const code = sanitizeCode(boardCodeInput.value);
-        wledTopicPreview.textContent = code || '—';
-      }
-
-      function openAddModal(prefillGenerated = false, inviteCode = '', customTitle = '') {
-        addModalTitle.textContent = customTitle || 'Добавить матрицу';
-        boardNameInput.value = '';
-        if (inviteCode) {
-          boardCodeInput.value = sanitizeCode(inviteCode);
-        } else if (prefillGenerated) {
-          boardCodeInput.value = generateSecretCode(CODE_LEN);
-        } else {
-          boardCodeInput.value = '';
-        }
-        updateWledPreview();
-        openModal(addModal);
-        setTimeout(() => boardNameInput.focus(), 50);
-      }
-
-      function addBoardFromModal() {
-        const code = sanitizeCode(boardCodeInput.value);
-        if (code.length < 6) {
-          showToast('Код должен содержать минимум 6 символов (латиница/цифры)');
-          return;
-        }
-        const existing = boards.find(b => b.code.toLowerCase() === code.toLowerCase());
-        if (existing) {
-          selectedIds.add(existing.id);
-          saveBoardsState();
-          renderBoards();
-          closeModal(addModal);
-          showToast(`Матрица «${existing.name}» уже в списке`);
-          return;
-        }
-
-        const name = boardNameInput.value.trim().slice(0, 28) || `Матрица ${code.slice(0, 4)}`;
-        const newBoard = {
-          id: 'b_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
-          name,
-          code
-        };
-        boards.push(newBoard);
-        selectedIds.add(newBoard.id);
-        saveBoardsState();
-        syncSubscriptions();
-        renderBoards();
-        closeModal(addModal);
-        haptic('success');
-        showToast(`Матрица «${name}» сохранена`);
-      }
-
-      // Manage Board Modal
-      function openManageModal(boardId) {
-        const board = boards.find(b => b.id === boardId);
-        if (!board) return;
-        managingBoardId = board.id;
-        editBoardNameInput.value = board.name;
-        manageCodeText.textContent = board.code;
-        manageInviteLink.textContent = buildInviteLink(board.code);
-        openModal(manageModal);
-      }
-
-      // Invite link parsing on launch
-      function checkIncomingInvite() {
-        let startParam = '';
-        if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) {
-          startParam = String(tg.initDataUnsafe.start_param);
-        }
-        const params = new URLSearchParams(window.location.search);
-        if (!startParam && params.get('startapp')) {
-          startParam = params.get('startapp');
-        }
-        if (!startParam && params.get('add')) {
-          startParam = 'm_' + params.get('add');
-        }
-        if (!startParam) return;
-
-        let inviteCode = '';
-        if (startParam.startsWith('m_')) {
-          inviteCode = sanitizeCode(startParam.slice(2));
-        } else {
-          inviteCode = sanitizeCode(startParam);
-        }
-
-        if (inviteCode.length < 6) return;
-
-        const existing = boards.find(b => b.code.toLowerCase() === inviteCode.toLowerCase());
-        if (existing) {
-          selectedIds.add(existing.id);
-          saveBoardsState();
-          renderBoards();
-          showToast(`Открыта матрица «${existing.name}»`);
-        } else {
-          openAddModal(false, inviteCode, 'Приглашение на матрицу');
-        }
-      }
-
-      // MQTT Client
-      function setBrokerStatus(state, text) {
-        statusEl.textContent = text;
-        statusDot.className = 'dot ' + state;
-      }
-
-      function syncSubscriptions() {
-        if (!client || !client.connected) return;
-        const desiredCodes = new Set(boards.map(b => b.code));
-
-        // Unsubscribe removed boards
-        for (const code of subscribedCodes) {
-          if (!desiredCodes.has(code)) {
-            client.unsubscribe(`${code}/status`);
-            subscribedCodes.delete(code);
-            delete boardStatuses[code];
-          }
-        }
-
-        // Subscribe new boards
-        for (const code of desiredCodes) {
-          if (!subscribedCodes.has(code)) {
-            client.subscribe(`${code}/status`, { qos: 0 });
-            subscribedCodes.add(code);
-          }
-        }
-      }
-
-      function connectMqtt() {
-        if (client) {
-          try { client.end(true); } catch (e) {}
-          client = null;
-        }
-        subscribedCodes.clear();
-        boardStatuses = {};
-        renderBoards();
-
-        if (typeof window.mqtt === 'undefined') {
-          setBrokerStatus('offline', 'Нет библиотеки MQTT');
-          return;
-        }
-
-        setBrokerStatus('connecting', 'Подключение...');
-        const opts = {
-          clean: true,
-          connectTimeout: 8000,
-          reconnectPeriod: 4000,
-          clientId: 'am_' + generateSecretCode(8)
-        };
-        if (cfg.username) opts.username = cfg.username;
-        if (cfg.password) opts.password = cfg.password;
-
-        try {
-          client = window.mqtt.connect(cfg.brokerUrl, opts);
-        } catch (e) {
-          setBrokerStatus('offline', 'Ошибка URL брокера');
-          return;
-        }
-
-        client.on('connect', () => {
-          setBrokerStatus('online', 'Подключено');
-          syncSubscriptions();
-        });
-
-        client.on('reconnect', () => {
-          setBrokerStatus('connecting', 'Переподключение...');
-        });
-
-        client.on('close', () => {
-          setBrokerStatus('offline', 'Отключено');
-        });
-
-        client.on('error', () => {
-          setBrokerStatus('offline', 'Ошибка брокера');
-        });
-
-        client.on('message', (topic, message) => {
-          if (!topic.endsWith('/status')) return;
-          const code = topic.slice(0, -'/status'.length);
-          const val = message.toString().trim().toLowerCase();
-          boardStatuses[code] = (val === 'online') ? 'online' : 'offline';
-          renderBoards();
-        });
-      }
-
-      // WLED JSON API payload builder (with RLE + optional Serpentine fix)
-      function buildWledPayload() {
-        const mapped = new Array(64).fill('000000');
-        const fixSerp = cfg.fixSerpentine !== false;
-
-        for (let row = 0; row < 8; row++) {
-          for (let col = 0; col < 8; col++) {
-            const src = row * 8 + col;
-            const hex = (pixels[src] || '#000000').replace('#', '').toLowerCase();
-            const dst = (fixSerp && row % 2 === 0) ? (row * 8 + (7 - col)) : src;
-            mapped[dst] = hex;
-          }
-        }
-
-        const segI = [0, 64, '000000'];
-        let i = 0;
-        while (i < 64) {
-          if (mapped[i] === '000000') {
-            i++;
-            continue;
-          }
-          const color = mapped[i];
-          let j = i + 1;
-          while (j < 64 && mapped[j] === color) j++;
-          if (j - i === 1) {
-            segI.push(i, color);
-          } else {
-            segI.push(i, j, color);
-          }
-          i = j;
-        }
-
-        return JSON.stringify({
-          on: true,
-          bri: Number(briRange.value) || 128,
-          seg: [{ i: segI }]
-        });
-      }
-
-      function sendArt() {
-        const targets = boards.filter(b => selectedIds.has(b.id));
-        if (targets.length === 0) {
-          showToast('Сначала выбери хотя бы одну матрицу');
-          return;
-        }
-        if (!client || !client.connected) {
-          showToast('Нет подключения к MQTT-брокеру');
-          return;
-        }
-
-        const payload = buildWledPayload();
-        let completed = 0;
-        let failed = 0;
-
-        targets.forEach(board => {
-          client.publish(`${board.code}/api`, payload, { qos: 1 }, (err) => {
-            if (err) failed++;
-            else completed++;
-            if (completed + failed === targets.length) {
-              if (failed === 0) {
-                haptic('success');
-                showToast(targets.length === 1
-                  ? `Отправлено на «${targets[0].name}»`
-                  : `Отправлено на ${targets.length} матрицы`);
-              } else {
-                haptic('error');
-                showToast(`Ошибка отправки (${failed} из ${targets.length})`);
-              }
-            }
-          });
-        });
-      }
-
-      // Drawing Grid Init
-      function updateCellVisual(idx) {
-        const cell = gridEl.children[idx];
-        if (!cell) return;
-        const hex = pixels[idx];
-        if (hex === '#000000') {
-          cell.style.background = '#171b24';
-          cell.style.boxShadow = 'none';
-        } else {
-          cell.style.background = hex;
-          cell.style.boxShadow = `0 0 10px ${hex}66`;
-        }
-      }
-
-      function paintCell(idx) {
-        if (idx < 0 || idx >= 64) return;
-        const next = isEraser ? '#000000' : currentColor;
-        if (pixels[idx] === next) return;
-        pixels[idx] = next;
-        updateCellVisual(idx);
-      }
-
-      function initGrid() {
-        gridEl.innerHTML = '';
-        for (let i = 0; i < 64; i++) {
-          const cell = document.createElement('div');
-          cell.className = 'cell';
-          cell.dataset.idx = String(i);
-          gridEl.appendChild(cell);
-        }
-
-        gridEl.addEventListener('pointerdown', (e) => {
-          const target = e.target.closest('.cell');
-          if (!target) return;
-          e.preventDefault();
-          isDrawing = true;
-          paintCell(Number(target.dataset.idx));
-        });
-
-        gridEl.addEventListener('pointermove', (e) => {
-          if (!isDrawing) return;
-          e.preventDefault();
-          const el = document.elementFromPoint(e.clientX, e.clientY);
-          const target = el && el.closest ? el.closest('.cell') : null;
-          if (target && target.parentElement === gridEl) {
-            paintCell(Number(target.dataset.idx));
-          }
-        });
-
-        window.addEventListener('pointerup', () => { isDrawing = false; });
-        window.addEventListener('pointercancel', () => { isDrawing = false; });
-      }
-
-      function setTool(eraser) {
-        isEraser = eraser;
-        brushBtn.classList.toggle('active', !eraser);
-        eraserBtn.classList.toggle('active', eraser);
-      }
-
-      function initPalette() {
-        swatchesEl.innerHTML = '';
-        SWATCH_COLORS.forEach(hex => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'swatch' + (hex === currentColor ? ' active' : '');
-          btn.style.background = hex;
-          btn.dataset.color = hex;
-          btn.setAttribute('aria-label', `Цвет ${hex}`);
-          btn.addEventListener('click', () => {
-            currentColor = hex;
-            colorPicker.value = hex;
-            setTool(false);
-            swatchesEl.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s === btn));
-          });
-          swatchesEl.appendChild(btn);
-        });
-      }
-
-      // Wire Event Listeners
-      colorPicker.addEventListener('input', (e) => {
-        currentColor = e.target.value;
-        setTool(false);
-        swatchesEl.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s.dataset.color === currentColor));
-      });
-
-      brushBtn.addEventListener('click', () => setTool(false));
-      eraserBtn.addEventListener('click', () => setTool(true));
-      clearBtn.addEventListener('click', () => {
-        pixels.fill('#000000');
-        for (let i = 0; i < 64; i++) updateCellVisual(i);
-        haptic('light');
-      });
-
-      briRange.addEventListener('input', () => {
-        briVal.textContent = briRange.value;
-      });
-
-      sendBtn.addEventListener('click', sendArt);
-
-      openAddModalBtn.addEventListener('click', () => openAddModal(false));
-
-      selectAllBtn.addEventListener('click', () => {
-        if (selectedIds.size === boards.length) {
-          selectedIds.clear();
-        } else {
-          boards.forEach(b => selectedIds.add(b.id));
-        }
-        saveBoardsState();
-        renderBoards();
-      });
-
-      genCodeBtn.addEventListener('click', () => {
-        boardCodeInput.value = generateSecretCode(CODE_LEN);
-        updateWledPreview();
-        haptic('light');
-      });
-
-      boardCodeInput.addEventListener('input', updateWledPreview);
-      confirmAddBoardBtn.addEventListener('click', addBoardFromModal);
-
-      saveBoardNameBtn.addEventListener('click', () => {
-        const board = boards.find(b => b.id === managingBoardId);
-        if (!board) return;
-        const nextName = editBoardNameInput.value.trim().slice(0, 28);
-        if (!nextName) {
-          showToast('Введи название');
-          return;
-        }
-        board.name = nextName;
-        saveBoardsState();
-        renderBoards();
-        showToast('Название обновлено');
-      });
-
-      copyCodeBtn.addEventListener('click', async () => {
-        const ok = await copyText(manageCodeText.textContent);
-        showToast(ok ? 'Код скопирован' : 'Не удалось скопировать');
-      });
-
-      copyInviteBtn.addEventListener('click', async () => {
-        const ok = await copyText(manageInviteLink.textContent);
-        showToast(ok ? 'Инвайт-ссылка скопирована' : 'Не удалось скопировать');
-      });
-
-      shareTgBtn.addEventListener('click', () => {
-        const board = boards.find(b => b.id === managingBoardId);
-        if (!board) return;
-        const link = buildInviteLink(board.code);
-        const text = `Доступ к LED-матрице «${board.name}»`;
-        const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
-        if (tg && typeof tg.openTelegramLink === 'function') {
-          tg.openTelegramLink(shareUrl);
-        } else {
-          window.open(shareUrl, '_blank', 'noopener,noreferrer');
-        }
-      });
-
-      deleteBoardBtn.addEventListener('click', () => {
-        const board = boards.find(b => b.id === managingBoardId);
-        if (!board) return;
-        boards = boards.filter(b => b.id !== board.id);
-        selectedIds.delete(board.id);
-        saveBoardsState();
-        syncSubscriptions();
-        renderBoards();
-        closeModal(manageModal);
-        showToast(`Матрица «${board.name}» удалена`);
-      });
-
-      document.querySelectorAll('[data-close-modal]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const modal = document.getElementById(btn.dataset.closeModal);
-          if (modal) closeModal(modal);
-        });
-      });
-
-      [addModal, manageModal].forEach(backdrop => {
-        backdrop.addEventListener('click', (e) => {
-          if (e.target === backdrop) closeModal(backdrop);
-        });
-      });
-
-      cfgPreset.addEventListener('change', () => {
-        if (cfgPreset.value !== 'custom') {
-          cfgBroker.value = cfgPreset.value;
-        }
-      });
-
-      cfgBroker.addEventListener('input', () => {
-        const v = cfgBroker.value.trim();
-        cfgPreset.value = PRESET_URLS.includes(v) ? v : 'custom';
-      });
-
-      saveCfgBtn.addEventListener('click', () => {
-        saveConfig();
+        // ---------- Старт ----------
+        populateSettingsForm();
+        renderBoardsUI();
         connectMqtt();
-        showToast('Настройки сохранены');
-      });
 
-      // Bootstrap
-      loadConfig();
-      initGrid();
-      initPalette();
-      applyLoadedBoards(safeLocalGet(STORAGE_BOARDS_KEY));
-      renderBoards();
-      connectMqtt();
-
-      if (hasCloudStorage) {
-        try {
-          tg.CloudStorage.getItem(STORAGE_BOARDS_KEY, (err, val) => {
-            if (!err && val) {
-              applyLoadedBoards(val);
-              safeLocalSet(STORAGE_BOARDS_KEY, serializeBoardsState());
-              syncSubscriptions();
-              renderBoards();
+        if (hasCloud) {
+            try {
+                tg.CloudStorage.getItem(BOARDS_KEY, (err, val) => {
+                    if (!err && val) {
+                        boards = parseBoards(val);
+                        try { localStorage.setItem(BOARDS_KEY, JSON.stringify(boards)); } catch (e) {}
+                        syncSubscriptions();
+                        renderBoardsUI();
+                    }
+                    checkInvite();
+                });
+            } catch (e) {
+                checkInvite();
             }
-            checkIncomingInvite();
-          });
-        } catch (e) {
-          checkIncomingInvite();
+        } else {
+            checkInvite();
         }
-      } else {
-        checkIncomingInvite();
-      }
-    })();
-  </script>
+    </script>
 </body>
 </html>
