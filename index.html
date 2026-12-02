@@ -511,6 +511,51 @@
             font-size: 12px;
             font-family: Arial, sans-serif;
         }
+        .history-tabs {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .history-row {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            background: #171717;
+            border: 1px solid #2e2e2e;
+            border-radius: 8px;
+            padding: 6px 8px;
+            cursor: pointer;
+        }
+        .history-row:hover { border-color: #4a4a4a; }
+        .history-row canvas {
+            width: 40px;
+            height: 40px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+        .history-meta {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .history-author {
+            font-size: 12px;
+            color: #e4e4e4;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .history-time {
+            font-size: 11px;
+            color: #888;
+        }
     </style>
 </head>
 <body>
@@ -538,6 +583,7 @@
         <div class="quiet-nav">
             <button type="button" class="muted-link" id="jumpAnimBtn">Кадры (<span id="navFrameCount">1</span>)</button>
             <button type="button" class="muted-link" id="jumpPresetsBtn">Пресеты</button>
+            <button type="button" class="muted-link" id="jumpHistoryBtn">История</button>
         </div>
 
         <div class="bri-row">
@@ -578,6 +624,15 @@
                 <button type="button" class="mini-btn" id="savePresetBtn">Сохранить</button>
             </div>
             <div class="presets-grid" id="presetsList"></div>
+        </section>
+
+        <!-- История последних 10 рисунков -->
+        <section class="panel" id="historySection">
+            <div class="panel-head">
+                <span>История (последние 10)</span>
+            </div>
+            <div class="history-tabs" id="historyTabs"></div>
+            <div class="history-list" id="historyList"></div>
         </section>
     </div>
 
@@ -694,6 +749,8 @@
     <script>
         // ---------- Настройки по умолчанию ----------
         const BOT_USERNAME = "matrixartbot";
+        // URL веб-приложения Google Apps Script (для архива всех рисунков в Google Таблицу / Диск)
+        const GOOGLE_ARCHIVE_URL = "";
         const DEFAULTS = {
             brokerUrl: "wss://test.mosquitto.org:8081/mqtt",
             username: "",
@@ -712,6 +769,7 @@
         const USER_ID_KEY = "artmatrix_uid_v1";
         const STATS_TOPIC_PREFIX = "am_qyuwee_stats_7e4b91/u";
         const MAX_FRAMES = 16;
+        const MAX_HISTORY = 10;
         const CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
 
         // ---------- Telegram ----------
@@ -858,7 +916,10 @@
         try { boards = parseBoards(localStorage.getItem(BOARDS_KEY)); } catch (e) {}
         let boardStates = {}; // code -> 'online' | 'offline' | '?'
         let boardLast = {};   // code -> { pixels, frames?, durMs?, bri, author, ts }
+        let boardHistory = {}; // code -> Array<snap> (до MAX_HISTORY)
+        let selectedHistoryCode = null;
         let boardAnimTimers = [];
+        let historyAnimTimers = [];
         let uniqueUsers = new Set();
         let subscribedCodes = new Set();
         let isConnected = false;
@@ -909,6 +970,8 @@
         const workspaceEl = document.getElementById('workspace');
         const boardsStatusEl = document.getElementById('boardsStatus');
         const targetSelectorEl = document.getElementById('targetSelector');
+        const historyTabsEl = document.getElementById('historyTabs');
+        const historyListEl = document.getElementById('historyList');
         const statsLineEl = document.getElementById('statsLine');
         const toastEl = document.getElementById('toast');
         let statusTimer = null;
@@ -996,32 +1059,127 @@
             drawPixelArrToCanvas(canvas, arr, 6);
         }
 
-        function loadBoardToEditor(b) {
-            const last = boardLast[b.code];
-            if (!last || (!Array.isArray(last.pixels) && !Array.isArray(last.frames))) return;
+        function loadSnapshotToEditor(snap, labelText) {
+            if (!snap || (!Array.isArray(snap.pixels) && !Array.isArray(snap.frames))) return;
             stopLocalPreview();
-            if (Array.isArray(last.frames) && last.frames.length > 0) {
-                frames = last.frames.map(f => [...f]);
+            if (Array.isArray(snap.frames) && snap.frames.length > 0) {
+                frames = snap.frames.map(f => [...f]);
                 activeFrameIdx = 0;
-                if (last.durMs >= 100 && last.durMs <= 5000) {
-                    animDurMs = last.durMs;
+                if (snap.durMs >= 100 && snap.durMs <= 5000) {
+                    animDurMs = snap.durMs;
                     animDurRange.value = animDurMs;
                     animDurVal.textContent = (animDurMs / 1000).toFixed(1) + ' с';
                 }
             } else {
-                frames = [[...last.pixels]];
+                frames = [[...snap.pixels]];
                 activeFrameIdx = 0;
             }
             applyFrameToGrid(activeFrameIdx);
             renderFramesUI();
-            if (last.bri >= 16 && last.bri <= 255) {
-                config.brightness = last.bri;
+            if (snap.bri >= 16 && snap.bri <= 255) {
+                config.brightness = snap.bri;
                 briRange.value = config.brightness;
                 briVal.textContent = config.brightness;
                 saveConfig(config);
             }
-            flashStatus(`Рисунок с «${b.name}» загружен в редактор`, 'ok');
-            showToast(`Загружен рисунок с «${b.name}»`, 'ok');
+            flashStatus(`${labelText} загружен в редактор`, 'ok');
+            showToast(`${labelText} загружен`, 'ok');
+        }
+
+        function loadBoardToEditor(b) {
+            const last = boardLast[b.code];
+            if (!last) return;
+            loadSnapshotToEditor(last, `Рисунок с «${b.name}»`);
+        }
+
+        function renderHistoryUI() {
+            historyAnimTimers.forEach(t => clearInterval(t));
+            historyAnimTimers = [];
+            historyTabsEl.innerHTML = '';
+            historyListEl.innerHTML = '';
+
+            if (boards.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'panel-note';
+                empty.textContent = 'Подключите матрицу, чтобы видеть историю рисунков.';
+                historyListEl.appendChild(empty);
+                return;
+            }
+
+            if (!selectedHistoryCode || !boards.some(b => b.code === selectedHistoryCode)) {
+                selectedHistoryCode = boards[0].code;
+            }
+
+            if (boards.length > 1) {
+                boards.forEach(b => {
+                    const tab = document.createElement('button');
+                    tab.type = 'button';
+                    tab.className = 'mini-btn' + (b.code === selectedHistoryCode ? ' active' : '');
+                    tab.textContent = b.name;
+                    tab.addEventListener('click', () => {
+                        selectedHistoryCode = b.code;
+                        renderHistoryUI();
+                    });
+                    historyTabsEl.appendChild(tab);
+                });
+            }
+
+            const items = boardHistory[selectedHistoryCode] || [];
+            if (items.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'panel-note';
+                empty.textContent = 'Пока нет сохранённой истории для этой матрицы.';
+                historyListEl.appendChild(empty);
+                return;
+            }
+
+            items.forEach((snap) => {
+                const row = document.createElement('div');
+                row.className = 'history-row';
+
+                const cv = document.createElement('canvas');
+                cv.width = 48;
+                cv.height = 48;
+                drawPreviewCanvas(cv, snap, 0);
+                if (Array.isArray(snap.frames) && snap.frames.length > 1) {
+                    let fi = 0;
+                    const intervalMs = Math.max(150, Number(snap.durMs) || 500);
+                    historyAnimTimers.push(setInterval(() => {
+                        fi = (fi + 1) % snap.frames.length;
+                        drawPreviewCanvas(cv, snap, fi);
+                    }, intervalMs));
+                }
+
+                const meta = document.createElement('div');
+                meta.className = 'history-meta';
+                const au = document.createElement('div');
+                au.className = 'history-author';
+                const animInfo = (Array.isArray(snap.frames) && snap.frames.length > 1) ? ` • ▶${snap.frames.length}` : '';
+                au.textContent = `${snap.author || 'Неизвестно'}${animInfo}`;
+                const tm = document.createElement('div');
+                tm.className = 'history-time';
+                tm.textContent = formatLastTime(snap.ts) || 'Без времени';
+                meta.append(au, tm);
+
+                const takeBtn = document.createElement('button');
+                takeBtn.type = 'button';
+                takeBtn.className = 'icon-btn';
+                takeBtn.textContent = '↙';
+                takeBtn.title = 'Загрузить в редактор';
+
+                const onPick = () => {
+                    loadSnapshotToEditor(snap, 'Рисунок из истории');
+                    grid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                };
+                row.addEventListener('click', onPick);
+                takeBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    onPick();
+                });
+
+                row.append(cv, meta, takeBtn);
+                historyListEl.appendChild(row);
+            });
         }
 
         function renderBoardsUI() {
@@ -1133,6 +1291,7 @@
             addBtn.disabled = isSendingAnim;
             addBtn.addEventListener('click', () => openAddModal());
             targetSelectorEl.appendChild(addBtn);
+            renderHistoryUI();
         }
 
         function setConnected(connected) {
@@ -1200,6 +1359,9 @@
         document.getElementById('jumpPresetsBtn').addEventListener('click', () => {
             document.getElementById('presetsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
+        document.getElementById('jumpHistoryBtn').addEventListener('click', () => {
+            document.getElementById('historySection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
 
         document.getElementById('genCodeBtn').addEventListener('click', () => {
             addCode.value = generateCode(12);
@@ -1262,6 +1424,7 @@
             boards = boards.filter(x => x.code !== editingCode);
             delete boardStates[editingCode];
             delete boardLast[editingCode];
+            delete boardHistory[editingCode];
             saveBoards();
             syncSubscriptions();
             renderBoardsUI();
@@ -1604,7 +1767,7 @@
             const desired = new Set(boards.map(b => b.code));
             for (const code of subscribedCodes) {
                 if (!desired.has(code)) {
-                    client.unsubscribe([`${code}/status`, `${code}/last`]);
+                    client.unsubscribe([`${code}/status`, `${code}/last`, `${code}/history`]);
                     subscribedCodes.delete(code);
                 }
             }
@@ -1612,33 +1775,47 @@
                 if (!subscribedCodes.has(code)) {
                     client.subscribe(`${code}/status`, { qos: 0 });
                     client.subscribe(`${code}/last`, { qos: 0 });
+                    client.subscribe(`${code}/history`, { qos: 0 });
                     subscribedCodes.add(code);
                 }
             }
         }
 
+        function parseSnapObj(obj) {
+            if (!obj || typeof obj.p !== 'string' || !/^[0-9a-fA-F]{384}$/.test(obj.p)) return null;
+            let parsedFrames = null;
+            if (Array.isArray(obj.frames) && obj.frames.length > 0) {
+                const cleanFrames = obj.frames
+                    .filter(f => typeof f === 'string' && /^[0-9a-fA-F]{384}$/.test(f))
+                    .slice(0, MAX_FRAMES)
+                    .map(hexStrToArr);
+                if (cleanFrames.length > 0) parsedFrames = cleanFrames;
+            }
+            return {
+                pixels: hexStrToArr(obj.p),
+                frames: parsedFrames,
+                durMs: Math.max(100, Math.min(5000, Number(obj.durMs) || 500)),
+                bri: Number(obj.bri) || 128,
+                author: String(obj.author || '').trim().slice(0, 48) || 'Неизвестно',
+                ts: Number(obj.ts) || 0
+            };
+        }
+
         function parseLastPayload(raw) {
             try {
-                const obj = JSON.parse(raw);
-                if (!obj || typeof obj.p !== 'string' || !/^[0-9a-fA-F]{384}$/.test(obj.p)) return null;
-                let parsedFrames = null;
-                if (Array.isArray(obj.frames) && obj.frames.length > 0) {
-                    const cleanFrames = obj.frames
-                        .filter(f => typeof f === 'string' && /^[0-9a-fA-F]{384}$/.test(f))
-                        .slice(0, MAX_FRAMES)
-                        .map(hexStrToArr);
-                    if (cleanFrames.length > 0) parsedFrames = cleanFrames;
-                }
-                return {
-                    pixels: hexStrToArr(obj.p),
-                    frames: parsedFrames,
-                    durMs: Math.max(100, Math.min(5000, Number(obj.durMs) || 500)),
-                    bri: Number(obj.bri) || 128,
-                    author: String(obj.author || '').trim().slice(0, 48) || 'Неизвестно',
-                    ts: Number(obj.ts) || 0
-                };
+                return parseSnapObj(JSON.parse(raw));
             } catch (e) {
                 return null;
+            }
+        }
+
+        function parseHistoryPayload(raw) {
+            try {
+                const obj = JSON.parse(raw);
+                const arr = obj && Array.isArray(obj.items) ? obj.items : [];
+                return arr.map(parseSnapObj).filter(Boolean).slice(0, MAX_HISTORY);
+            } catch (e) {
+                return [];
             }
         }
 
@@ -1650,6 +1827,7 @@
             subscribedCodes.clear();
             boardStates = {};
             boardLast = {};
+            boardHistory = {};
             uniqueUsers.clear();
             setConnected(false);
             renderBoardsUI();
@@ -1704,6 +1882,10 @@
                         boardLast[code] = parsed;
                         renderBoardsUI();
                     }
+                } else if (topic.endsWith('/history')) {
+                    const code = topic.slice(0, -'/history'.length);
+                    boardHistory[code] = parseHistoryPayload(message.toString());
+                    renderHistoryUI();
                 }
             });
             currentClient.on('reconnect', () => {
@@ -2007,11 +2189,120 @@
                         for (let i = 0; i < 64; i++) {
                             if (colors[i] === col) { m[i] = 1; cnt++; }
                         }
-                        if (cnt >= 8 && cnt <= 54) masks.push(m);
+                        if (cnt >= 5 && cnt <= 54) masks.push(m);
                     }
                 }
             }
             return masks;
+        }
+
+        function isPhallicUpright(mat) {
+            let cnt = 0, r0 = 8, r1 = -1, c0 = 8, c1 = -1;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    if (mat[r][c]) {
+                        cnt++;
+                        if (r < r0) r0 = r;
+                        if (r > r1) r1 = r;
+                        if (c < c0) c0 = c;
+                        if (c > c1) c1 = c;
+                    }
+                }
+            }
+            const h = r1 - r0 + 1, w = c1 - c0 + 1;
+            if (cnt < 5 || cnt > 40 || h < 3 || w < 3) return false;
+
+            const midBox = (c0 + c1) / 2;
+            const allowedSw = (h >= 6 && w >= 6) ? 3 : 2;
+
+            for (let rSplit = r0 + 2; rSplit <= r1; rSplit++) {
+                const hShaft = rSplit - r0;
+                const hBase = r1 - rSplit + 1;
+                if (hBase < 1 || hBase > 3 || hShaft < hBase) continue;
+
+                let shaftOk = true, minSw = 9, maxSw = 0;
+                const spans = [];
+                for (let r = r0; r < rSplit; r++) {
+                    let rowMin = 9, rowMax = -1, rowCnt = 0;
+                    for (let c = c0; c <= c1; c++) {
+                        if (mat[r][c]) {
+                            if (c < rowMin) rowMin = c;
+                            if (c > rowMax) rowMax = c;
+                            rowCnt++;
+                        }
+                    }
+                    if (!rowCnt || (rowMax - rowMin + 1) !== rowCnt) { shaftOk = false; break; }
+                    if (Math.abs((rowMin + rowMax) / 2 - midBox) > 0.85) { shaftOk = false; break; }
+                    if (rowCnt < minSw) minSw = rowCnt;
+                    if (rowCnt > maxSw) maxSw = rowCnt;
+                    spans.push([rowMin, rowMax]);
+                }
+                if (!shaftOk || maxSw > allowedSw || (maxSw - minSw > 1)) continue;
+
+                for (let k = 0; k < spans.length - 1; k++) {
+                    if (Math.min(spans[k][1], spans[k + 1][1]) < Math.max(spans[k][0], spans[k + 1][0])) {
+                        shaftOk = false;
+                        break;
+                    }
+                }
+                if (!shaftOk) continue;
+
+                let fbMin = 9, fbMax = -1, fbCnt = 0;
+                for (let c = c0; c <= c1; c++) {
+                    if (mat[rSplit][c]) {
+                        if (c < fbMin) fbMin = c;
+                        if (c > fbMax) fbMax = c;
+                        fbCnt++;
+                    }
+                }
+                if (!fbCnt) continue;
+                const [sLeft, sRight] = spans[spans.length - 1];
+                if (fbMin >= sLeft || fbMax <= sRight) continue;
+
+                let touchesShaft = false;
+                for (let c = sLeft; c <= sRight; c++) if (mat[rSplit][c]) { touchesShaft = true; break; }
+                if (!touchesShaft) continue;
+
+                const baseSpan = fbMax - fbMin + 1;
+                if (baseSpan < maxSw + 2) continue;
+                if (fbMin > c0 + 1 || fbMax < c1 - 1) continue;
+
+                let lbMin = 9, lbMax = -1, lbCnt = 0;
+                for (let c = c0; c <= c1; c++) {
+                    if (mat[r1][c]) {
+                        if (c < lbMin) lbMin = c;
+                        if (c > lbMax) lbMax = c;
+                        lbCnt++;
+                    }
+                }
+                if (!lbCnt) continue;
+                const lastSpan = lbMax - lbMin + 1;
+                if (lastSpan <= maxSw + 1 || lastSpan < baseSpan - 1) continue;
+
+                let baseLit = 0;
+                for (let r = rSplit; r <= r1; r++) {
+                    for (let c = c0; c <= c1; c++) if (mat[r][c]) baseLit++;
+                }
+                if (baseLit < maxSw + 2) continue;
+                if (hBase === 1 && fbCnt < baseSpan) continue;
+
+                return true;
+            }
+            return false;
+        }
+
+        function isPhallicShape(mask) {
+            let mat = [];
+            for (let r = 0; r < 8; r++) mat.push(mask.slice(r * 8, r * 8 + 8));
+            for (let k = 0; k < 4; k++) {
+                if (isPhallicUpright(mat)) return true;
+                const next = Array.from({ length: 8 }, () => new Array(8));
+                for (let r = 0; r < 8; r++) {
+                    for (let c = 0; c < 8; c++) next[r][c] = mat[7 - c][r];
+                }
+                mat = next;
+            }
+            return false;
         }
 
         function isStructuralSwastika(mask) {
@@ -2103,6 +2394,7 @@
             const masks = buildShapeMasks(colors);
             for (const mask of masks) {
                 if (isStructuralSwastika(mask)) return 'свастика';
+                if (isPhallicShape(mask)) return 'непристойный рисунок (18+)';
                 for (const group of FORBIDDEN_TEMPLATES) {
                     for (const tmpl of group.templates) {
                         if (matchTemplateInMask(mask, tmpl, group.minRatio)) return group.name;
@@ -2153,6 +2445,60 @@
             return new Promise(r => setTimeout(r, ms));
         }
 
+        function serializeSnapObj(snap) {
+            const isAnim = Array.isArray(snap.frames) && snap.frames.length > 1;
+            return {
+                p: (snap.pixels || snap.frames[0]).join(''),
+                frames: isAnim ? snap.frames.map(f => f.join('')) : undefined,
+                durMs: isAnim ? snap.durMs : undefined,
+                bri: snap.bri,
+                author: snap.author,
+                ts: snap.ts
+            };
+        }
+
+        function archiveToGoogleDrive(b, snapObj) {
+            const hookUrl = String(GOOGLE_ARCHIVE_URL || '').trim();
+            if (!hookUrl) return;
+            const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+            const tgName = u ? [u.first_name, u.last_name].filter(Boolean).join(' ').trim() : '';
+            const payload = {
+                ts: snapObj.ts,
+                isoTime: new Date(snapObj.ts).toISOString(),
+                localTime: new Date(snapObj.ts).toLocaleString('ru-RU'),
+                boardCode: b.code,
+                boardName: b.name,
+                author: snapObj.author,
+                tgId: u && u.id ? String(u.id) : '',
+                tgUsername: u && u.username ? '@' + u.username : '',
+                tgName,
+                framesCount: Array.isArray(snapObj.frames) ? snapObj.frames.length : 1,
+                durMs: snapObj.durMs || 0,
+                bri: snapObj.bri,
+                p: snapObj.p,
+                frames: snapObj.frames || [snapObj.p]
+            };
+            try {
+                fetch(hookUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    keepalive: true,
+                    body: JSON.stringify(payload)
+                }).catch(() => {});
+            } catch (e) {}
+        }
+
+        async function recordBoardDelivery(b, lastSnap, lastObj, lastPayload) {
+            await publishMqttAsync(`${b.code}/last`, lastPayload, { qos: 1, retain: true });
+            boardLast[b.code] = lastSnap;
+            const nextHist = [lastSnap, ...(boardHistory[b.code] || [])].slice(0, MAX_HISTORY);
+            boardHistory[b.code] = nextHist;
+            const histPayload = JSON.stringify({ items: nextHist.map(serializeSnapObj) });
+            await publishMqttAsync(`${b.code}/history`, histPayload, { qos: 1, retain: true });
+            archiveToGoogleDrive(b, lastObj);
+        }
+
         async function sendData(targets) {
             if (!targets || targets.length === 0 || isSendingAnim) return;
             stopLocalPreview();
@@ -2182,14 +2528,8 @@
                 author,
                 ts
             };
-            const lastPayload = JSON.stringify({
-                p: frames[0].join(''),
-                frames: isAnim ? frames.map(f => f.join('')) : undefined,
-                durMs: isAnim ? animDurMs : undefined,
-                bri,
-                author,
-                ts
-            });
+            const lastObj = serializeSnapObj(lastSnap);
+            const lastPayload = JSON.stringify(lastObj);
 
             const targetLabel = targets.length === 1 ? targets[0].name : `Всем (${targets.length})`;
             isSendingAnim = true;
@@ -2203,13 +2543,14 @@
                     const payload = JSON.stringify({
                         on: true,
                         bri,
+                        tt: 0,
+                        playlist: {},
                         seg: [{ fx: 0, i: encodeWledSegI(frames[0]) }]
                     });
                     await Promise.all(targets.map(async (b) => {
                         try {
                             await publishMqttAsync(`${b.code}/api`, payload, { qos: 1 });
-                            await publishMqttAsync(`${b.code}/last`, lastPayload, { qos: 1, retain: true });
-                            boardLast[b.code] = lastSnap;
+                            await recordBoardDelivery(b, lastSnap, lastObj, lastPayload);
                             anyOk = true;
                         } catch (err) {
                             lastErr = err;
@@ -2250,8 +2591,7 @@
                     await Promise.all(targets.map(async (b) => {
                         try {
                             await publishMqttAsync(`${b.code}/api`, playlistPayload, { qos: 1 });
-                            await publishMqttAsync(`${b.code}/last`, lastPayload, { qos: 1, retain: true });
-                            boardLast[b.code] = lastSnap;
+                            await recordBoardDelivery(b, lastSnap, lastObj, lastPayload);
                             anyOk = true;
                         } catch (err) {
                             lastErr = err;
