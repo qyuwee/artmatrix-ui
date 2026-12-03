@@ -767,6 +767,9 @@
         const BOARDS_KEY = "artmatrix_boards_v1";
         const PRESETS_KEY = "artmatrix_presets_v1";
         const USER_ID_KEY = "artmatrix_uid_v1";
+        const KNOWN_USERS_KEY = "artmatrix_known_users_v1";
+        const SENT_FLAG_KEY = "artmatrix_sent_v1";
+        const GCOUNT_KEY = "artmatrix_gcount_v1";
         const STATS_TOPIC_PREFIX = "am_qyuwee_stats_7e4b91/u";
         const MAX_FRAMES = 16;
         const MAX_HISTORY = 10;
@@ -920,7 +923,44 @@
         let selectedHistoryCode = null;
         let boardAnimTimers = [];
         let historyAnimTimers = [];
+        function parseUidList(raw) {
+            if (!raw) return [];
+            try {
+                const arr = JSON.parse(raw);
+                if (!Array.isArray(arr)) return [];
+                return arr.map(sanitizeCode).filter(u => u.length >= 6);
+            } catch (e) {
+                return [];
+            }
+        }
+
         let uniqueUsers = new Set();
+        try {
+            parseUidList(localStorage.getItem(KNOWN_USERS_KEY)).forEach(u => uniqueUsers.add(u));
+        } catch (e) {}
+        let mqttSeenUsers = new Set();
+        let hasSentOnce = false;
+        try { hasSentOnce = localStorage.getItem(SENT_FLAG_KEY) === '1'; } catch (e) {}
+        let googleUsersCount = 0;
+        try { googleUsersCount = Math.max(0, Number(localStorage.getItem(GCOUNT_KEY)) || 0); } catch (e) {}
+        let statsHealTimer = null;
+
+        function saveKnownUsers() {
+            const raw = JSON.stringify(Array.from(uniqueUsers));
+            try { localStorage.setItem(KNOWN_USERS_KEY, raw); } catch (e) {}
+            if (hasCloud && raw.length <= 3900) {
+                try { tg.CloudStorage.setItem(KNOWN_USERS_KEY, raw, () => {}); } catch (e) {}
+            }
+        }
+
+        function markSentOnce() {
+            hasSentOnce = true;
+            try { localStorage.setItem(SENT_FLAG_KEY, '1'); } catch (e) {}
+            if (hasCloud) {
+                try { tg.CloudStorage.setItem(SENT_FLAG_KEY, '1', () => {}); } catch (e) {}
+            }
+        }
+
         let subscribedCodes = new Set();
         let isConnected = false;
         let isSendingAnim = false;
@@ -984,9 +1024,26 @@
         }
 
         function renderStatsUI() {
-            statsLineEl.textContent = isConnected || uniqueUsers.size > 0
-                ? `Уникальных пользователей: ${uniqueUsers.size}`
+            const total = Math.max(uniqueUsers.size, googleUsersCount);
+            statsLineEl.textContent = (isConnected || total > 0)
+                ? `Уникальных пользователей: ${total}`
                 : 'Уникальных пользователей: —';
+        }
+
+        async function syncGoogleUserCount() {
+            const hookUrl = String(GOOGLE_ARCHIVE_URL || '').trim();
+            if (!hookUrl) return;
+            try {
+                const resp = await fetch(hookUrl, { method: 'GET' });
+                if (!resp.ok) return;
+                const data = await resp.json();
+                const cnt = Number(data && data.count);
+                if (Number.isFinite(cnt) && cnt > googleUsersCount) {
+                    googleUsersCount = cnt;
+                    try { localStorage.setItem(GCOUNT_KEY, String(cnt)); } catch (e) {}
+                    renderStatsUI();
+                }
+            } catch (e) {}
         }
 
         function setStatus(text, cls) {
@@ -1819,16 +1876,40 @@
             }
         }
 
+        function scheduleStatsHeal() {
+            clearTimeout(statsHealTimer);
+            statsHealTimer = setTimeout(() => {
+                if (!client || !client.connected) return;
+                let changed = false;
+                if (hasSentOnce) {
+                    const myUid = getUniqueUserKey();
+                    if (!uniqueUsers.has(myUid)) {
+                        uniqueUsers.add(myUid);
+                        changed = true;
+                    }
+                }
+                for (const u of uniqueUsers) {
+                    if (!mqttSeenUsers.has(u)) {
+                        client.publish(`${STATS_TOPIC_PREFIX}/${u}`, '1', { qos: 1, retain: true });
+                        mqttSeenUsers.add(u);
+                    }
+                }
+                if (changed) saveKnownUsers();
+                renderStatsUI();
+            }, 1500);
+        }
+
         function connectMqtt() {
             if (client) {
                 try { client.end(true); } catch (e) {}
                 client = null;
             }
+            clearTimeout(statsHealTimer);
             subscribedCodes.clear();
+            mqttSeenUsers.clear();
             boardStates = {};
             boardLast = {};
             boardHistory = {};
-            uniqueUsers.clear();
             setConnected(false);
             renderBoardsUI();
             renderStatsUI();
@@ -1857,19 +1938,28 @@
             currentClient.on('connect', () => {
                 if (client !== currentClient) return;
                 subscribedCodes.clear();
-                uniqueUsers.clear();
+                mqttSeenUsers.clear();
                 setConnected(true);
                 currentClient.subscribe(`${STATS_TOPIC_PREFIX}/+`, { qos: 0 });
                 syncSubscriptions();
                 renderStatsUI();
+                scheduleStatsHeal();
             });
             currentClient.on('message', (topic, message) => {
                 if (client !== currentClient) return;
                 if (topic.startsWith(`${STATS_TOPIC_PREFIX}/`)) {
                     const uid = topic.slice(STATS_TOPIC_PREFIX.length + 1);
                     const val = message.toString().trim();
-                    if (uid && val) uniqueUsers.add(uid);
-                    else if (uid) uniqueUsers.delete(uid);
+                    if (uid && val) {
+                        mqttSeenUsers.add(uid);
+                        if (!uniqueUsers.has(uid)) {
+                            uniqueUsers.add(uid);
+                            saveKnownUsers();
+                        }
+                    } else if (uid) {
+                        mqttSeenUsers.delete(uid);
+                        if (uniqueUsers.delete(uid)) saveKnownUsers();
+                    }
                     renderStatsUI();
                 } else if (topic.endsWith('/status')) {
                     const code = topic.slice(0, -'/status'.length);
@@ -2469,6 +2559,7 @@
                 boardCode: b.code,
                 boardName: b.name,
                 author: snapObj.author,
+                uid: getUniqueUserKey(),
                 tgId: u && u.id ? String(u.id) : '',
                 tgUsername: u && u.username ? '@' + u.username : '',
                 tgName,
@@ -2604,11 +2695,17 @@
 
             if (anyOk) {
                 const uid = getUniqueUserKey();
+                markSentOnce();
                 if (!uniqueUsers.has(uid)) {
                     uniqueUsers.add(uid);
+                    saveKnownUsers();
+                }
+                if (!mqttSeenUsers.has(uid)) {
+                    mqttSeenUsers.add(uid);
                     client.publish(`${STATS_TOPIC_PREFIX}/${uid}`, '1', { qos: 1, retain: true });
                 }
                 renderStatsUI();
+                setTimeout(syncGoogleUserCount, 1200);
             }
             renderBoardsUI();
             if (lastErr && !anyOk) {
@@ -2624,17 +2721,33 @@
         populateSettingsForm();
         renderFramesUI();
         renderPresetsUI();
+        renderStatsUI();
         renderBoardsUI();
         connectMqtt();
+        syncGoogleUserCount();
 
         if (hasCloud) {
             try {
-                tg.CloudStorage.getItem(BOARDS_KEY, (err, val) => {
-                    if (!err && val) {
-                        boards = parseBoards(val);
-                        try { localStorage.setItem(BOARDS_KEY, JSON.stringify(boards)); } catch (e) {}
-                        syncSubscriptions();
-                        renderBoardsUI();
+                tg.CloudStorage.getItems([BOARDS_KEY, KNOWN_USERS_KEY, SENT_FLAG_KEY], (err, vals) => {
+                    if (!err && vals) {
+                        if (vals[BOARDS_KEY]) {
+                            boards = parseBoards(vals[BOARDS_KEY]);
+                            try { localStorage.setItem(BOARDS_KEY, JSON.stringify(boards)); } catch (e) {}
+                            syncSubscriptions();
+                            renderBoardsUI();
+                        }
+                        if (vals[KNOWN_USERS_KEY]) {
+                            let added = false;
+                            parseUidList(vals[KNOWN_USERS_KEY]).forEach(u => {
+                                if (!uniqueUsers.has(u)) { uniqueUsers.add(u); added = true; }
+                            });
+                            if (added) saveKnownUsers();
+                        }
+                        if (vals[SENT_FLAG_KEY] === '1') {
+                            markSentOnce();
+                        }
+                        renderStatsUI();
+                        scheduleStatsHeal();
                     }
                     checkInvite();
                 });
