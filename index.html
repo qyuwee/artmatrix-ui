@@ -642,9 +642,9 @@
             <label>
                 Пресет брокера:
                 <select id="cfgPreset">
-                    <option value="wss://test.mosquitto.org:8081/mqtt">test.mosquitto.org (без регистрации)</option>
-                    <option value="wss://srv2.clusterfly.ru:9994/">srv2.clusterfly.ru (РФ, с паролем)</option>
                     <option value="wss://broker.connectmq.com:8084/mqtt">broker.connectmq.com (Турция)</option>
+                    <option value="wss://srv2.clusterfly.ru:9994/">srv2.clusterfly.ru (РФ, с паролем)</option>
+                    <option value="wss://test.mosquitto.org:8081/mqtt">test.mosquitto.org (без регистрации)</option>
                     <option value="wss://broker.hivemq.com:8884/mqtt">broker.hivemq.com</option>
                     <option value="wss://broker.emqx.io:8084/mqtt">broker.emqx.io</option>
                     <option value="custom">Свой URL…</option>
@@ -652,7 +652,7 @@
             </label>
             <label>
                 Broker WSS URL:
-                <input type="text" id="cfgBroker" placeholder="wss://test.mosquitto.org:8081/mqtt">
+                <input type="text" id="cfgBroker" placeholder="wss://broker.connectmq.com:8084/mqtt">
             </label>
             <label>
                 Username (если нужен):
@@ -752,7 +752,7 @@
         // URL веб-приложения Google Apps Script (для архива всех рисунков в Google Таблицу / Диск)
         const GOOGLE_ARCHIVE_URL = "https://script.google.com/macros/s/AKfycbz3R76eg7zlLI6xXVBI1Ty_UCErOcTFzdYfYrltwo_VgJTIYbfvuEVoyQFJCvYW9FRadA/exec";
         const DEFAULTS = {
-            brokerUrl: "wss://test.mosquitto.org:8081/mqtt",
+            brokerUrl: "wss://broker.connectmq.com:8084/mqtt",
             username: "",
             password: "",
             brightness: 128,
@@ -838,7 +838,14 @@
         function loadConfig() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+                if (raw) {
+                    const parsed = { ...DEFAULTS, ...JSON.parse(raw) };
+                    if (parsed.brokerUrl === "wss://test.mosquitto.org:8081/mqtt") {
+                        parsed.brokerUrl = DEFAULTS.brokerUrl;
+                        saveConfig(parsed);
+                    }
+                    return parsed;
+                }
             } catch (e) {}
             return { ...DEFAULTS };
         }
