@@ -642,8 +642,9 @@
             <label>
                 Пресет брокера:
                 <select id="cfgPreset">
+                    <option value="wss://srv2.clusterfly.ru:9994/">srv2.clusterfly.ru (РФ)</option>
+                    <option value="wss://srv2.clusterfly.ru:443/mqtt">srv2.clusterfly.ru (:443, РФ)</option>
                     <option value="wss://broker.connectmq.com:8084/mqtt">broker.connectmq.com (Турция)</option>
-                    <option value="wss://srv2.clusterfly.ru:9994/">srv2.clusterfly.ru (РФ, с паролем)</option>
                     <option value="wss://test.mosquitto.org:8081/mqtt">test.mosquitto.org (без регистрации)</option>
                     <option value="wss://broker.hivemq.com:8884/mqtt">broker.hivemq.com</option>
                     <option value="wss://broker.emqx.io:8084/mqtt">broker.emqx.io</option>
@@ -652,7 +653,7 @@
             </label>
             <label>
                 Broker WSS URL:
-                <input type="text" id="cfgBroker" placeholder="wss://broker.connectmq.com:8084/mqtt">
+                <input type="text" id="cfgBroker" placeholder="wss://srv2.clusterfly.ru:9994/">
             </label>
             <label>
                 Username (если нужен):
@@ -752,9 +753,9 @@
         // URL веб-приложения Google Apps Script (для архива всех рисунков в Google Таблицу / Диск)
         const GOOGLE_ARCHIVE_URL = "https://script.google.com/macros/s/AKfycbz3R76eg7zlLI6xXVBI1Ty_UCErOcTFzdYfYrltwo_VgJTIYbfvuEVoyQFJCvYW9FRadA/exec";
         const DEFAULTS = {
-            brokerUrl: "wss://broker.connectmq.com:8084/mqtt",
-            username: "",
-            password: "",
+            brokerUrl: "wss://srv2.clusterfly.ru:9994/",
+            username: "user_d03f6afd",
+            password: "-wgQwDrxRkNWK",
             brightness: 128,
             authorName: ""
         };
@@ -840,8 +841,18 @@
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     const parsed = { ...DEFAULTS, ...JSON.parse(raw) };
-                    if (parsed.brokerUrl === "wss://test.mosquitto.org:8081/mqtt") {
+                    const legacyBrokers = new Set([
+                        "wss://test.mosquitto.org:8081/mqtt",
+                        "wss://broker.connectmq.com:8084/mqtt"
+                    ]);
+                    if (!parsed.brokerUrl || legacyBrokers.has(parsed.brokerUrl)) {
                         parsed.brokerUrl = DEFAULTS.brokerUrl;
+                        parsed.username = DEFAULTS.username;
+                        parsed.password = DEFAULTS.password;
+                        saveConfig(parsed);
+                    } else if (parsed.brokerUrl === DEFAULTS.brokerUrl && !parsed.username) {
+                        parsed.username = DEFAULTS.username;
+                        parsed.password = DEFAULTS.password;
                         saveConfig(parsed);
                     }
                     return parsed;
@@ -1826,20 +1837,49 @@
         // ---------- MQTT ----------
         let client = null;
 
+        function getTopicPrefix() {
+            const u = String(config && config.username || '').trim();
+            if (u && /clusterfly\.ru/i.test(String(config && config.brokerUrl || ''))) {
+                return u.replace(/^\/+|\/+$/g, '');
+            }
+            return '';
+        }
+
+        function toBrokerTopic(rawTopic) {
+            const clean = String(rawTopic || '').replace(/^\/+/, '');
+            const prefix = getTopicPrefix();
+            if (!prefix) return clean;
+            if (clean === prefix || clean.startsWith(prefix + '/')) return clean;
+            return `${prefix}/${clean}`;
+        }
+
+        function stripTopicPrefix(fullTopic) {
+            const clean = String(fullTopic || '').replace(/^\/+/, '');
+            const prefix = getTopicPrefix();
+            if (prefix && clean.startsWith(prefix + '/')) {
+                return clean.slice(prefix.length + 1);
+            }
+            return clean;
+        }
+
         function syncSubscriptions() {
             if (!client || !client.connected) return;
             const desired = new Set(boards.map(b => b.code));
             for (const code of subscribedCodes) {
                 if (!desired.has(code)) {
-                    client.unsubscribe([`${code}/status`, `${code}/last`, `${code}/history`]);
+                    client.unsubscribe([
+                        toBrokerTopic(`${code}/status`),
+                        toBrokerTopic(`${code}/last`),
+                        toBrokerTopic(`${code}/history`)
+                    ]);
                     subscribedCodes.delete(code);
                 }
             }
             for (const code of desired) {
                 if (!subscribedCodes.has(code)) {
-                    client.subscribe(`${code}/status`, { qos: 0 });
-                    client.subscribe(`${code}/last`, { qos: 0 });
-                    client.subscribe(`${code}/history`, { qos: 0 });
+                    client.subscribe(toBrokerTopic(`${code}/status`), { qos: 0 });
+                    client.subscribe(toBrokerTopic(`${code}/last`), { qos: 0 });
+                    client.subscribe(toBrokerTopic(`${code}/history`), { qos: 0 });
                     subscribedCodes.add(code);
                 }
             }
@@ -1897,7 +1937,7 @@
                 }
                 for (const u of uniqueUsers) {
                     if (!mqttSeenUsers.has(u)) {
-                        client.publish(`${STATS_TOPIC_PREFIX}/${u}`, '1', { qos: 1, retain: true });
+                        client.publish(toBrokerTopic(`${STATS_TOPIC_PREFIX}/${u}`), '1', { qos: 1, retain: true });
                         mqttSeenUsers.add(u);
                     }
                 }
@@ -1947,15 +1987,16 @@
                 subscribedCodes.clear();
                 mqttSeenUsers.clear();
                 setConnected(true);
-                currentClient.subscribe(`${STATS_TOPIC_PREFIX}/+`, { qos: 0 });
+                currentClient.subscribe(toBrokerTopic(`${STATS_TOPIC_PREFIX}/+`), { qos: 0 });
                 syncSubscriptions();
                 renderStatsUI();
                 scheduleStatsHeal();
             });
             currentClient.on('message', (topic, message) => {
                 if (client !== currentClient) return;
-                if (topic.startsWith(`${STATS_TOPIC_PREFIX}/`)) {
-                    const uid = topic.slice(STATS_TOPIC_PREFIX.length + 1);
+                const cleanTopic = stripTopicPrefix(topic);
+                if (cleanTopic.startsWith(`${STATS_TOPIC_PREFIX}/`)) {
+                    const uid = cleanTopic.slice(STATS_TOPIC_PREFIX.length + 1);
                     const val = message.toString().trim();
                     if (uid && val) {
                         mqttSeenUsers.add(uid);
@@ -1968,19 +2009,19 @@
                         if (uniqueUsers.delete(uid)) saveKnownUsers();
                     }
                     renderStatsUI();
-                } else if (topic.endsWith('/status')) {
-                    const code = topic.slice(0, -'/status'.length);
+                } else if (cleanTopic.endsWith('/status')) {
+                    const code = cleanTopic.slice(0, -'/status'.length);
                     boardStates[code] = message.toString().trim();
                     renderBoardsUI();
-                } else if (topic.endsWith('/last')) {
-                    const code = topic.slice(0, -'/last'.length);
+                } else if (cleanTopic.endsWith('/last')) {
+                    const code = cleanTopic.slice(0, -'/last'.length);
                     const parsed = parseLastPayload(message.toString());
                     if (parsed) {
                         boardLast[code] = parsed;
                         renderBoardsUI();
                     }
-                } else if (topic.endsWith('/history')) {
-                    const code = topic.slice(0, -'/history'.length);
+                } else if (cleanTopic.endsWith('/history')) {
+                    const code = cleanTopic.slice(0, -'/history'.length);
                     boardHistory[code] = parseHistoryPayload(message.toString());
                     renderHistoryUI();
                 }
@@ -2588,12 +2629,12 @@
         }
 
         async function recordBoardDelivery(b, lastSnap, lastObj, lastPayload) {
-            await publishMqttAsync(`${b.code}/last`, lastPayload, { qos: 1, retain: true });
+            await publishMqttAsync(toBrokerTopic(`${b.code}/last`), lastPayload, { qos: 1, retain: true });
             boardLast[b.code] = lastSnap;
             const nextHist = [lastSnap, ...(boardHistory[b.code] || [])].slice(0, MAX_HISTORY);
             boardHistory[b.code] = nextHist;
             const histPayload = JSON.stringify({ items: nextHist.map(serializeSnapObj) });
-            await publishMqttAsync(`${b.code}/history`, histPayload, { qos: 1, retain: true });
+            await publishMqttAsync(toBrokerTopic(`${b.code}/history`), histPayload, { qos: 1, retain: true });
             archiveToGoogleDrive(b, lastObj);
         }
 
@@ -2647,7 +2688,7 @@
                     });
                     await Promise.all(targets.map(async (b) => {
                         try {
-                            await publishMqttAsync(`${b.code}/api`, payload, { qos: 1 });
+                            await publishMqttAsync(toBrokerTopic(`${b.code}/api`), payload, { qos: 1 });
                             await recordBoardDelivery(b, lastSnap, lastObj, lastPayload);
                             anyOk = true;
                         } catch (err) {
@@ -2670,9 +2711,9 @@
                             seg: [{ fx: 0, i: encodeWledSegI(frames[i]) }]
                         });
                         await Promise.all(targets.map(b =>
-                            publishMqttAsync(`${b.code}/api`, framePayload, { qos: 1 }).catch(err => { lastErr = err; })
+                            publishMqttAsync(toBrokerTopic(`${b.code}/api`), framePayload, { qos: 1 }).catch(err => { lastErr = err; })
                         ));
-                        await waitMs(350);
+                        await waitMs(420);
                     }
 
                     setStatus('Запуск анимации…');
@@ -2688,7 +2729,7 @@
                     });
                     await Promise.all(targets.map(async (b) => {
                         try {
-                            await publishMqttAsync(`${b.code}/api`, playlistPayload, { qos: 1 });
+                            await publishMqttAsync(toBrokerTopic(`${b.code}/api`), playlistPayload, { qos: 1 });
                             await recordBoardDelivery(b, lastSnap, lastObj, lastPayload);
                             anyOk = true;
                         } catch (err) {
@@ -2709,7 +2750,7 @@
                 }
                 if (!mqttSeenUsers.has(uid)) {
                     mqttSeenUsers.add(uid);
-                    client.publish(`${STATS_TOPIC_PREFIX}/${uid}`, '1', { qos: 1, retain: true });
+                    client.publish(toBrokerTopic(`${STATS_TOPIC_PREFIX}/${uid}`), '1', { qos: 1, retain: true });
                 }
                 renderStatsUI();
                 setTimeout(syncGoogleUserCount, 1200);
